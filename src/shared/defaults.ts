@@ -34,10 +34,11 @@ export const ACTION_DEFAULT_CONFIG: { [K in ActionType]: ActionConfigMap[K] } = 
   },
   hotkey: { combo: 'Ctrl+Shift+M', repeat: 1, blurFirst: true },
   launch: { target: '', args: '', kind: 'auto' },
-  url: { url: 'https://' },
+  url: { url: 'https://', browser: '' },
   clipboard: { mode: 'copy', text: '', blurFirst: true },
   delay: { ms: 500 },
-  navigate: { target: 'page', pageId: undefined }
+  navigate: { target: 'page', pageId: undefined },
+  media: { command: 'playPause', steps: 3 }
 };
 
 export const ACTION_LABELS: Record<ActionType, string> = {
@@ -48,7 +49,8 @@ export const ACTION_LABELS: Record<ActionType, string> = {
   url: 'Open URL',
   clipboard: 'Text & clipboard',
   delay: 'Wait',
-  navigate: 'Go to page'
+  navigate: 'Go to page',
+  media: 'Media & volume'
 };
 
 export const ACTION_ICONS: Record<ActionType, string> = {
@@ -59,7 +61,8 @@ export const ACTION_ICONS: Record<ActionType, string> = {
   url: '🌐',
   clipboard: '📋',
   delay: '⏱️',
-  navigate: '🧭'
+  navigate: '🧭',
+  media: '⏯️'
 };
 
 export function createAction<T extends ActionType>(type: T): DeckAction<T> {
@@ -123,7 +126,8 @@ export function defaultSettings(): AppSettings {
       closeToTray: true,
       confirmDeleteButton: true,
       confirmDangerousActions: true,
-      accent: '#86cf6e'
+      accent: '#86cf6e',
+      browser: ''
     },
     obs: {
       host: '127.0.0.1',

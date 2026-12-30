@@ -6,6 +6,7 @@ import { audioEngine } from '../audio/AudioEngine';
 import { Btn, Field, Modal, Segmented, Toggle } from './ui';
 import PadSettings from './PadSettings';
 import UpdateCard from './UpdateCard';
+import { useBrowsers, withSaved } from '../hooks/useBrowsers';
 
 type Tab = 'general' | 'pad' | 'obs' | 'audio' | 'hotkeys' | 'data';
 
@@ -119,6 +120,10 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
             checked={settings.general.confirmDangerousActions}
             onChange={(v) => patch({ general: { ...settings.general, confirmDangerousActions: v } })}
             label="Ask before running an imported profile for the first time"
+          />
+          <BrowserSetting
+            value={settings.general.browser}
+            onChange={(browser) => patch({ general: { ...settings.general, browser } })}
           />
           <Field label="Accent colour">
             <input
@@ -354,5 +359,22 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
         </div>
       )}
     </Modal>
+  );
+}
+
+function BrowserSetting({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const browsers = withSaved(useBrowsers(), value);
+  if (browsers.length === 0) return null;
+  return (
+    <Field label="Open websites with" hint="Used by Open URL buttons. A button can also pick its own browser.">
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Windows default browser</option>
+        {browsers.map((b) => (
+          <option key={b.path} value={b.path}>
+            {b.name}
+          </option>
+        ))}
+      </select>
+    </Field>
   );
 }

@@ -9,3 +9,4 @@ export { MacroExecutor } from '../src/renderer/actions/executor';
 export { actionRegistry, sleep } from '../src/renderer/actions/registry';
 export * from '../src/shared/live';
 export { parseLine, LineSplitter, toHex, padKeyToSlot, slotToPadKey } from '../src/renderer/hardware/padLink';
+export { mediaScript, mediaPresses, MEDIA_VK } from '../src/shared/media';

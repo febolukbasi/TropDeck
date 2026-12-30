@@ -18,6 +18,7 @@ import {
   DeckButton,
   DeckPage,
   PressSource,
+  MediaCommand,
   Profile,
   SoundEntry
 } from './types';
@@ -30,8 +31,19 @@ const ACTION_TYPES: ActionType[] = [
   'url',
   'clipboard',
   'delay',
-  'navigate'
+  'navigate',
+  'media'
 ];
+
+const MEDIA_COMMANDS: MediaCommand[] = ['playPause', 'next', 'previous', 'stop', 'volumeUp', 'volumeDown', 'mute'];
+
+/** A browser choice: '' (follow the setting / Windows default), '::default' (buttons only) or a path to an .exe. */
+function browserValue(v: unknown, allowDefaultToken: boolean): string {
+  const s = typeof v === 'string' ? v.trim().slice(0, 400) : '';
+  if (!s) return '';
+  if (s === '::default') return allowDefaultToken ? s : '';
+  return /\.exe$/i.test(s) ? s : '';
+}
 
 export const MAX_DELAY_MS = 10 * 60 * 1000; // 10 minutes, keeps a typo from hanging a macro forever
 const MAX_GRID = 12;
@@ -103,6 +115,11 @@ export function sanitizeAction(raw: unknown): DeckAction | null {
   if (type === 'delay') config.ms = num(config.ms, 500, 0, MAX_DELAY_MS);
   if (type === 'sound') config.volume = num(config.volume, 0.8, 0, 1);
   if (type === 'hotkey') config.repeat = num(config.repeat, 1, 1, 50);
+  if (type === 'media') {
+    if (!MEDIA_COMMANDS.includes(config.command as MediaCommand)) config.command = 'playPause';
+    config.steps = Math.round(num(config.steps, 3, 1, 25));
+  }
+  if (type === 'url') config.browser = browserValue(config.browser, true);
 
   return {
     id: str(raw.id) || uid('act'),
@@ -212,7 +229,8 @@ export function sanitizeSettings(raw: unknown): AppSettings {
         g.confirmDangerousActions,
         base.general.confirmDangerousActions
       ),
-      accent: color(g.accent, base.general.accent)
+      accent: color(g.accent, base.general.accent),
+      browser: browserValue(g.browser, false)
     },
     obs: {
       host: str(o.host, base.obs.host).slice(0, 200),

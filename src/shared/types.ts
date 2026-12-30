@@ -13,7 +13,10 @@ export type ActionType =
   | 'url'
   | 'clipboard'
   | 'delay'
-  | 'navigate';
+  | 'navigate'
+  | 'media';
+
+export type MediaCommand = 'playPause' | 'next' | 'previous' | 'stop' | 'volumeUp' | 'volumeDown' | 'mute';
 
 export type ObsCommand =
   | 'setScene'
@@ -75,6 +78,8 @@ export interface ActionConfigMap {
   };
   url: {
     url: string;
+    /** '' = use the app setting, '::default' = the Windows default browser, otherwise an installed browser's .exe. */
+    browser: string;
   };
   clipboard: {
     mode: ClipboardMode;
@@ -87,6 +92,11 @@ export interface ActionConfigMap {
   navigate: {
     target: NavigateTarget;
     pageId?: string;
+  };
+  media: {
+    command: MediaCommand;
+    /** Volume up/down only: how many 2% steps per press. */
+    steps: number;
   };
 }
 
@@ -168,6 +178,8 @@ export interface AppSettings {
     confirmDeleteButton: boolean;
     confirmDangerousActions: boolean;
     accent: string;
+    /** Browser for "Open URL" buttons: '' = the Windows default, otherwise an installed browser's .exe. */
+    browser: string;
   };
   obs: ObsSettings;
   audio: {

@@ -139,7 +139,31 @@ register<'url'>({
   },
   run: async (action) => {
     const cfg = action.config as ActionConfigMap['url'];
-    unwrap(await window.tropdeck.system.openUrl(cfg.url));
+    unwrap(await window.tropdeck.system.openUrl(cfg.url, cfg.browser ?? ''));
+  }
+});
+
+const MEDIA_TEXT: Record<string, string> = {
+  playPause: 'Play / pause',
+  next: 'Next track',
+  previous: 'Previous track',
+  stop: 'Stop playback',
+  volumeUp: 'Volume up',
+  volumeDown: 'Volume down',
+  mute: 'Mute / unmute sound'
+};
+
+register<'media'>({
+  type: 'media',
+  label: ACTION_LABELS.media,
+  describe: (action) => {
+    const cfg = action.config as ActionConfigMap['media'];
+    const text = MEDIA_TEXT[cfg.command] ?? 'Media key';
+    return cfg.command === 'volumeUp' || cfg.command === 'volumeDown' ? `${text} ${cfg.steps * 2}%` : text;
+  },
+  run: async (action) => {
+    const cfg = action.config as ActionConfigMap['media'];
+    unwrap(await window.tropdeck.system.media(cfg.command, cfg.steps));
   }
 });
 

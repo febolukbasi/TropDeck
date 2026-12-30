@@ -1,6 +1,15 @@
 /** Shown once in the "What's new" note after TropDeck updates to that version. Newest first. */
 export const CHANGELOG: { version: string; notes: string[] }[] = [
   {
+    version: '1.2.0',
+    notes: [
+      'New "Media & volume" step: play/pause, next and previous track, stop, volume up/down (you choose how much) and mute. Works with Spotify, YouTube in the browser and most players.',
+      'Choose your browser: Settings → General → Open websites with. Each Open URL button can also pick its own browser.',
+      'Bringing an app or browser to the front no longer opens Opera\'s menu.',
+      'Fixed text boxes in pop-ups (like renaming a profile) losing the cursor after every letter, and spaces at the end of a profile name disappearing while typing.'
+    ]
+  },
+  {
     version: '1.1.2',
     notes: [
       'Opening a website or program from a button now brings it to the front, even when it was already open (Windows used to keep it behind and only blink it in the taskbar). Works with Opera, Chrome, Edge, Firefox, Brave and Vivaldi.',

@@ -17,7 +17,9 @@ import {
   clearClipboard,
   copyText,
   launchTarget,
+  listBrowsers,
   openUrl,
+  sendMediaKey,
   pasteClipboard,
   sendCombo,
   typeText
@@ -274,12 +276,27 @@ export function registerIpc(getWindow: () => BrowserWindow | null, setTrayProfil
     }
   });
 
-  ipcMain.handle('sys:openUrl', async (_e, url: string) => {
+  ipcMain.handle('sys:openUrl', async (_e, url: string, browser?: string) => {
     try {
-      await openUrl(url);
+      // '' on the button = follow the app setting; '::default' = Windows default browser.
+      const choice = typeof browser === 'string' ? browser : '';
+      const path = choice === '::default' ? '' : choice || store.get().settings.general.browser;
+      await openUrl(url, path);
       return ok();
     } catch (err) {
       logger.error('url', err);
+      return fail(err);
+    }
+  });
+
+  ipcMain.handle('sys:browsers', () => listBrowsers());
+
+  ipcMain.handle('sys:media', async (_e, { command, steps }) => {
+    try {
+      await sendMediaKey(command, Number(steps) || 1);
+      return ok();
+    } catch (err) {
+      logger.error('media', err);
       return fail(err);
     }
   });

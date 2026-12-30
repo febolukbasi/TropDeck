@@ -117,10 +117,10 @@ export default function ProfilesModal({ onClose }: { onClose: () => void }) {
       <ul className="profilelist">
         {data.profiles.map((p) => (
           <li key={p.id} className={p.id === profile.id ? 'is-active' : ''}>
-            <input
+            <NameInput
               value={p.name}
-              onChange={(e) => dispatch({ kind: 'renameProfile', profileId: p.id, name: e.target.value })}
-              aria-label={`Name of profile ${p.name}`}
+              onCommit={(name) => dispatch({ kind: 'renameProfile', profileId: p.id, name })}
+              label={`Name of profile ${p.name}`}
             />
             <span className="muted">{p.pages.length} page(s)</span>
             <div className="row row--tight">
@@ -151,5 +151,28 @@ export default function ProfilesModal({ onClose }: { onClose: () => void }) {
         ))}
       </ul>
     </Modal>
+  );
+}
+
+/** Lets you type freely (spaces, clearing it to retype); saves as you go, tidies up when you leave the box. */
+function NameInput({ value, onCommit, label }: { value: string; onCommit: (name: string) => void; label: string }) {
+  const [draft, setDraft] = useState(value);
+  const [editing, setEditing] = useState(false);
+  return (
+    <input
+      value={editing ? draft : value}
+      aria-label={label}
+      maxLength={60}
+      onFocus={() => {
+        setDraft(value);
+        setEditing(true);
+      }}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (e.target.value.trim()) onCommit(e.target.value);
+      }}
+      onBlur={() => setEditing(false)}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+    />
   );
 }

@@ -41,18 +41,28 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npm test
-      - name: Check the bring-to-front PowerShell script
+      - name: Check the Windows PowerShell helpers (bring to front, browser list, media keys)
         shell: pwsh
         run: |
-          node scripts/extract-ps.mjs | Set-Content -Encoding utf8 front.ps1
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/front.ps1", [ref]$null, [ref]$errors) | Out-Null
-          if ($errors) { $errors; exit 1 }
-          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File front.ps1 -name explorer
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File front.ps1 -name '::browser'
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Remove-Item front.ps1
+          function Test-Script($file, $argList) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile("$PWD/$file", [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $errors; throw "$file has syntax errors" }
+            $out = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $file @argList
+            if ($LASTEXITCODE -ne 0) { throw "$file failed: $out" }
+            return $out
+          }
+          node scripts/extract-ps.mjs FRONT_SCRIPT | Set-Content -Encoding utf8 front.ps1
+          Test-Script front.ps1 @('-name', 'explorer') | Out-Null
+          Test-Script front.ps1 @('-name', '::browser') | Out-Null
+          node scripts/extract-ps.mjs BROWSERS_SCRIPT | Set-Content -Encoding utf8 browsers.ps1
+          $json = Test-Script browsers.ps1 @()
+          "Browsers found: $json"
+          if ($json) { $null = $json | ConvertFrom-Json }
+          node --input-type=module -e "import { mediaScript } from './tests/.build/bundle.mjs'; process.stdout.write(mediaScript('mute'))" | Set-Content -Encoding utf8 media.ps1
+          Test-Script media.ps1 @() | Out-Null
+          Test-Script media.ps1 @() | Out-Null
+          Remove-Item front.ps1, browsers.ps1, media.ps1
       - name: Build and publish the installer + portable app
         run: npm run release
         env:

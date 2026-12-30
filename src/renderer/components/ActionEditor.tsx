@@ -7,8 +7,9 @@ import { describeAction } from '../actions/registry';
 import { audioEngine } from '../audio/AudioEngine';
 import { Btn, Field, Toggle } from './ui';
 import HotkeyInput from './HotkeyInput';
+import { useBrowsers, withSaved } from '../hooks/useBrowsers';
 
-const ORDER: ActionType[] = ['sound', 'obs', 'hotkey', 'launch', 'url', 'clipboard', 'delay', 'navigate'];
+const ORDER: ActionType[] = ['sound', 'obs', 'media', 'hotkey', 'launch', 'url', 'clipboard', 'delay', 'navigate'];
 
 export default function ActionEditor({
   actions,
@@ -459,12 +460,42 @@ function ActionConfigForm({
       const cfg = action.config as ActionConfigMap['url'];
       const valid = /^(https?|mailto|obs|steam|discord|spotify|ms-settings):/i.test(cfg.url.trim());
       return (
-        <Field
-          label="Address"
-          hint={valid ? 'Opens in your default browser.' : 'Use a full address, for example https://twitch.tv/yourname'}
-        >
-          <input value={cfg.url} onChange={(e) => set({ url: e.target.value })} className={valid ? '' : 'is-invalid'} />
-        </Field>
+        <>
+          <Field
+            label="Address"
+            hint={valid ? undefined : 'Use a full address, for example https://twitch.tv/yourname'}
+          >
+            <input value={cfg.url} onChange={(e) => set({ url: e.target.value })} className={valid ? '' : 'is-invalid'} />
+          </Field>
+          {/^https?:/i.test(cfg.url.trim()) && (
+            <ButtonBrowserPicker value={cfg.browser ?? ''} onChange={(browser) => set({ browser })} />
+          )}
+        </>
+      );
+    }
+
+    case 'media': {
+      const cfg = action.config as ActionConfigMap['media'];
+      const isVolume = cfg.command === 'volumeUp' || cfg.command === 'volumeDown';
+      return (
+        <>
+          <Field label="Key" hint="Works like the media keys on a keyboard: Spotify, YouTube in the browser, and most players.">
+            <select value={cfg.command} onChange={(e) => set({ command: e.target.value })}>
+              <option value="playPause">Play / pause</option>
+              <option value="next">Next track</option>
+              <option value="previous">Previous track</option>
+              <option value="stop">Stop playback</option>
+              <option value="volumeUp">Volume up</option>
+              <option value="volumeDown">Volume down</option>
+              <option value="mute">Mute / unmute all sound</option>
+            </select>
+          </Field>
+          {isVolume && (
+            <Field label={`Change per press: ${cfg.steps * 2}%`}>
+              <input type="range" min={1} max={25} value={cfg.steps} onChange={(e) => set({ steps: Number(e.target.value) })} />
+            </Field>
+          )}
+        </>
       );
     }
 
@@ -548,4 +579,22 @@ function ActionConfigForm({
     default:
       return <p className="muted">This action type is not supported in this version.</p>;
   }
+}
+
+function ButtonBrowserPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const browsers = withSaved(useBrowsers(), value);
+  if (browsers.length === 0) return null; // not Windows, or nothing found: the default browser is used
+  return (
+    <Field label="Open with">
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Browser from Settings</option>
+        <option value="::default">Windows default browser</option>
+        {browsers.map((b) => (
+          <option key={b.path} value={b.path}>
+            {b.name}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
 }

@@ -1,6 +1,7 @@
 import type { UpdateState } from './updater';
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
+  MediaCommand,
   ActionConfigMap,
   AppData,
   AppSettings,
@@ -57,7 +58,9 @@ const api = {
       ipcRenderer.invoke('sys:sendCombo', { combo, repeat, blurFirst }),
     clipboard: (mode: string, text: string, blurFirst: boolean): Promise<Result> =>
       ipcRenderer.invoke('sys:clipboard', { mode, text, blurFirst }),
-    openUrl: (url: string): Promise<Result> => ipcRenderer.invoke('sys:openUrl', url),
+    openUrl: (url: string, browser = ''): Promise<Result> => ipcRenderer.invoke('sys:openUrl', url, browser),
+    browsers: (): Promise<{ name: string; path: string }[]> => ipcRenderer.invoke('sys:browsers'),
+    media: (command: MediaCommand, steps = 1): Promise<Result> => ipcRenderer.invoke('sys:media', { command, steps }),
     launch: (target: string, args: string, kind: string): Promise<Result> =>
       ipcRenderer.invoke('sys:launch', { target, args, kind }),
     fileExists: (path: string): Promise<boolean> => ipcRenderer.invoke('sys:fileExists', path),

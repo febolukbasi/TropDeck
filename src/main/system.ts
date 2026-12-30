@@ -3,6 +3,8 @@ import { spawn } from 'node:child_process';
 import { access, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { isSafeUrl } from '../shared/validate';
+import type { MediaCommand } from '../shared/types';
+import { mediaPresses, mediaScript } from '../shared/media';
 import { MAC_KEY_CODES, comboToSendKeys, escapeSendKeys, parseCombo, splitArgs } from '../shared/keys';
 import { logger } from './logger';
 
@@ -107,8 +109,7 @@ export async function pasteClipboard(): Promise<void> {
 // ---- bring the opened app to the front (Windows) ------------------------------------
 // Windows stops a background app (TropDeck, when you press a pad key) from handing focus to
 // another window: the opened program stays behind and only blinks in the taskbar. This finds
-// that program's main window and brings it forward, using the standard Alt-key trick that
-// lets SetForegroundWindow through.
+// that program's main window and brings it forward.
 const FRONT_SCRIPT = String.raw`
 param([string]$name)
 Add-Type @"
@@ -117,7 +118,12 @@ public static class TDWin {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
-  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
 }
 "@
 if ($name -eq '::browser') {
@@ -142,9 +148,16 @@ $p = Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.M
 if (-not $p) { exit 0 }
 $h = $p.MainWindowHandle
 if ([TDWin]::IsIconic($h)) { [TDWin]::ShowWindow($h, 9) | Out-Null }
-[TDWin]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
-[TDWin]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+# A zero-distance mouse move counts as fresh input (unlike an Alt tap, no app reacts to it),
+# and borrowing the current foreground window's input queue lets the switch through.
+[TDWin]::mouse_event(0x0001, 0, 0, 0, [UIntPtr]::Zero)
+$fgThread = [TDWin]::GetWindowThreadProcessId([TDWin]::GetForegroundWindow(), [IntPtr]::Zero)
+$me = [TDWin]::GetCurrentThreadId()
+$attached = $false
+if ($fgThread -ne 0 -and $fgThread -ne $me) { $attached = [TDWin]::AttachThreadInput($me, $fgThread, $true) }
+[TDWin]::BringWindowToTop($h) | Out-Null
 [TDWin]::SetForegroundWindow($h) | Out-Null
+if ($attached) { [TDWin]::AttachThreadInput($me, $fgThread, $false) | Out-Null }
 `;
 
 /** Process name (no .exe) of an executable or shortcut, or null when it isn't one. */
@@ -173,10 +186,79 @@ export function bringToFront(name: string | null, delayMs = 700): void {
   }, delayMs);
 }
 
-export async function openUrl(url: string): Promise<void> {
+function runOut(command: string, args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { windowsHide: true });
+    let out = '';
+    let err = '';
+    child.stdout?.on('data', (d) => (out += String(d)));
+    child.stderr?.on('data', (d) => (err += String(d)));
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(err.trim() || `Exit code ${code}`))));
+  });
+}
+
+export interface BrowserInfo {
+  name: string;
+  path: string;
+}
+
+const BROWSERS_SCRIPT = String.raw`
+$roots = 'HKCU:\Software\Clients\StartMenuInternet', 'HKLM:\SOFTWARE\Clients\StartMenuInternet', 'HKLM:\SOFTWARE\WOW6432Node\Clients\StartMenuInternet'
+$list = foreach ($r in $roots) {
+  Get-ChildItem $r -ErrorAction SilentlyContinue | ForEach-Object {
+    $name = (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).'(default)'
+    $cmd = (Get-ItemProperty (Join-Path $_.PSPath 'shell\open\command') -ErrorAction SilentlyContinue).'(default)'
+    if ($cmd) {
+      if ($cmd -match '"([^"]+\.exe)"') { $exe = $Matches[1] } elseif ($cmd -match '^(\S+\.exe)') { $exe = $Matches[1] } else { $exe = $null }
+      if ($exe -and (Test-Path $exe)) { [pscustomobject]@{ name = $(if ($name) { $name } else { $_.PSChildName }); path = $exe } }
+    }
+  }
+}
+@($list | Sort-Object path -Unique) | ConvertTo-Json -Compress
+`;
+
+let browserCache: { at: number; list: BrowserInfo[] } | null = null;
+
+/** Browsers installed on this PC (as Windows lists them under "Default apps"). */
+export async function listBrowsers(): Promise<BrowserInfo[]> {
+  if (process.platform !== 'win32') return [];
+  if (browserCache && Date.now() - browserCache.at < 60_000) return browserCache.list;
+  try {
+    const out = (await runOut('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', BROWSERS_SCRIPT])).trim();
+    const parsed = out ? JSON.parse(out) : [];
+    const list = (Array.isArray(parsed) ? parsed : [parsed])
+      .filter((b) => b && typeof b.path === 'string' && typeof b.name === 'string')
+      .map((b) => ({ name: String(b.name), path: String(b.path) }));
+    browserCache = { at: Date.now(), list };
+    return list;
+  } catch (err) {
+    logger.warn('browsers', `Could not list browsers: ${(err as Error).message}`);
+    return [];
+  }
+}
+
+/**
+ * Opens a web address. browserPath picks a specific installed browser ('' = the Windows default).
+ * Only browsers Windows itself lists as installed are ever started, so an imported profile
+ * can't use this to run some other program.
+ */
+export async function openUrl(url: string, browserPath = ''): Promise<void> {
   const trimmed = (url ?? '').trim();
   if (!isSafeUrl(trimmed)) {
     throw new Error(`"${trimmed || 'empty'}" is not a URL TropDeck will open.`);
+  }
+  const wanted = (browserPath ?? '').trim();
+  if (wanted && process.platform === 'win32' && /^https?:/i.test(trimmed)) {
+    const known = (await listBrowsers()).find((b) => b.path.toLowerCase() === wanted.toLowerCase());
+    if (known) {
+      const child = spawn(known.path, [trimmed], { detached: true, stdio: 'ignore', windowsHide: false });
+      child.on('error', (err) => logger.error('url', `${known.name}: ${err.message}`));
+      child.unref();
+      bringToFront(processNameOf(known.path));
+      return;
+    }
+    logger.warn('url', `The chosen browser (${wanted}) is not installed any more, so the default browser is used.`);
   }
   await shell.openExternal(trimmed);
   // Web links open in the default browser; mailto: and other app links in their own app.
@@ -218,4 +300,31 @@ export async function launchTarget(
   const error = await shell.openPath(path);
   if (error) throw new Error(`This file could not be opened: ${error}`);
   bringToFront(processNameOf(path));
+}
+
+// ---- media and volume keys ---------------------------------------------------------
+
+const MEDIA_XDOTOOL: Record<MediaCommand, string> = {
+  playPause: 'XF86AudioPlay',
+  next: 'XF86AudioNext',
+  previous: 'XF86AudioPrev',
+  stop: 'XF86AudioStop',
+  mute: 'XF86AudioMute',
+  volumeDown: 'XF86AudioLowerVolume',
+  volumeUp: 'XF86AudioRaiseVolume'
+};
+
+/** Presses a media key, the same as the play/pause or volume keys on a keyboard. One volume step is 2%. */
+export async function sendMediaKey(command: MediaCommand, steps = 1): Promise<void> {
+  if (!(command in MEDIA_XDOTOOL)) throw new Error(`Unknown media command "${command}".`);
+  const times = mediaPresses(command, steps);
+  if (process.platform === 'win32') {
+    await powershell(mediaScript(command, steps));
+  } else if (process.platform === 'linux') {
+    await run('xdotool', ['key', '--repeat', String(times), MEDIA_XDOTOOL[command]]).catch(() => {
+      throw new Error('Media keys on Linux need xdotool. Install it with your package manager.');
+    });
+  } else {
+    throw new Error('Media keys are only supported on Windows and Linux for now.');
+  }
 }
