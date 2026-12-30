@@ -37,10 +37,12 @@ export const sleep = (ms: number, signal?: { cancelled: boolean }) =>
     else tick();
   });
 
-const handlers: ActionHandler<ActionType>[] = [];
+/** Every step type the app can run. register() adds to it directly, so a step registered
+ *  anywhere in this file (even at the end) is always known. */
+export const actionRegistry = new Map<ActionType, ActionHandler>();
 
 function register<T extends ActionType>(handler: ActionHandler<T>) {
-  handlers.push(handler as unknown as ActionHandler<ActionType>);
+  actionRegistry.set(handler.type, handler as unknown as ActionHandler);
 }
 
 register<'sound'>({
@@ -222,10 +224,6 @@ register<'navigate'>({
     ctx.navigate(cfg.target, cfg.pageId);
   }
 });
-
-export const actionRegistry = new Map<ActionType, ActionHandler>(
-  handlers.map((h) => [h.type, h])
-);
 
 export function describeAction(action: DeckAction, sounds: SoundEntry[]): string {
   const handler = actionRegistry.get(action.type);

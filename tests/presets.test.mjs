@@ -82,3 +82,37 @@ test('a "Go to page" step keeps its page after a save and reload', () => {
   assert.equal(a.config.pageId, 'page_abc');
   assert.equal(sanitizeAction({ type: 'navigate', config: { target: 'next' } }).config.pageId, undefined);
 });
+
+test('every step type the editor offers has a handler that can describe and run it', async () => {
+  const { actionRegistry, createAction, ACTION_LABELS } = await import('./.build/bundle.mjs');
+  for (const type of Object.keys(ACTION_LABELS)) {
+    const handler = actionRegistry.get(type);
+    assert.ok(handler, `no handler for step type "${type}"`);
+    assert.equal(typeof handler.run, 'function');
+    assert.equal(typeof handler.describe(createAction(type), { sounds: [] }), 'string');
+  }
+});
+
+test('pressing a counter button really counts (through the step runner, like a key press)', async () => {
+  const { MacroExecutor, buildPreset, defaultSettings } = await import('./.build/bundle.mjs');
+  const tools = buildPreset('streamer-tools');
+  const slots = tools.pages[0].slots;
+  const plus = slots.find((b) => b?.name === 'Death +1');
+  const minus = slots.find((b) => b?.name === 'Death −1');
+  const reset = slots.find((b) => b?.name === 'Reset deaths');
+  const counters = {};
+  const ctx = {
+    sounds: [],
+    settings: defaultSettings(),
+    navigate: () => {},
+    getCounter: (n) => counters[n] ?? 0,
+    setCounter: (n, v) => (counters[n] = v)
+  };
+  const ex = new MacroExecutor();
+  for (let i = 0; i < 3; i++) assert.ok((await ex.run(plus, ctx)).ok);
+  assert.equal(counters.Deaths, 3);
+  assert.ok((await ex.run(minus, ctx)).ok);
+  assert.equal(counters.Deaths, 2);
+  assert.ok((await ex.run(reset, ctx)).ok);
+  assert.equal(counters.Deaths, 0);
+});

@@ -1,6 +1,13 @@
 /** Shown once in the "What's new" note after TropDeck updates to that version. Newest first. */
 export const CHANGELOG: { version: string; notes: string[] }[] = [
   {
+    version: '1.3.1',
+    notes: [
+      'Fixed the new "PC & Windows" and "Counter" steps not running ("this action type is not supported").',
+      'Counter buttons now show their current value, e.g. "Deaths: 7", right on the button.'
+    ]
+  },
+  {
     version: '1.3.0',
     notes: [
       'Presets: ready-made profiles you add with one click under Profiles → Add a preset: Music & media, Everyday PC, Gaming & Discord, Streamer tools and the Streaming starter.',

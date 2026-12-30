@@ -1,3 +1,4 @@
+import { useApp } from '../state/store';
 import React, { useRef } from 'react';
 import { DeckButton } from '@shared/types';
 import { ACTION_LABELS } from '@shared/defaults';
@@ -13,9 +14,15 @@ function relativeTime(ts: number | null): string {
 }
 
 /** "OBS", "Play sound +2" - what the button does, in a few words, like TropVerse's card subtitles. */
-export function describeButton(button: DeckButton): string {
+export function describeButton(button: DeckButton, counters?: Record<string, number>): string {
   const steps = button.actions.filter((a) => a.enabled);
   if (steps.length === 0) return 'No actions yet';
+  // Counter buttons show the live value, e.g. "Deaths: 7".
+  const counter = steps.find((a) => a.type === 'counter');
+  if (counter && counters) {
+    const name = (counter.config as { name: string }).name;
+    return `${name}: ${counters[name] ?? 0}`;
+  }
   const first = ACTION_LABELS[steps[0].type] ?? steps[0].type;
   return steps.length > 1 ? `${first} +${steps.length - 1}` : first;
 }
@@ -59,6 +66,7 @@ export default function DeckTile({
   onDragOver: () => void;
   onDrop: () => void;
 }) {
+  const counters = useApp().data.counters;
   const holdTimer = useRef<number | null>(null);
   const holdFired = useRef(false);
 
@@ -168,7 +176,7 @@ export default function DeckTile({
             </span>
           ) : (
             <span className="tile__sub">
-              {describeButton(button)}
+              {describeButton(button, counters)}
               {hasHold && <span className="tile__hold"> · hold for more</span>}
             </span>
           )}
