@@ -10,3 +10,5 @@ export { actionRegistry, sleep } from '../src/renderer/actions/registry';
 export * from '../src/shared/live';
 export { parseLine, LineSplitter, toHex, padKeyToSlot, slotToPadKey } from '../src/renderer/hardware/padLink';
 export { mediaScript, mediaPresses, MEDIA_VK } from '../src/shared/media';
+export { PRESETS, buildPreset } from '../src/shared/presets';
+export { nextCount, counterText } from '../src/renderer/actions/registry';

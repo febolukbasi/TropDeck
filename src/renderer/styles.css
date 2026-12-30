@@ -2450,3 +2450,17 @@ code {
 }
 
 .whatsnew { margin: 0; padding-left: 20px; display: grid; gap: 10px; line-height: 1.5; }
+
+/* ---- presets ---------------------------------------------------------------- */
+.presets { display: grid; gap: 8px; margin: 8px 0 16px; }
+.preset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.preset__emoji { font-size: 22px; width: 32px; text-align: center; flex-shrink: 0; }
+.preset__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }

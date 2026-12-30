@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Profile } from '@shared/types';
 import { ACTION_LABELS } from '@shared/defaults';
+import { PRESETS } from '@shared/presets';
 import { useApp } from '../state/store';
 import { Btn, Field, Modal } from './ui';
 
@@ -114,6 +115,33 @@ export default function ProfilesModal({ onClose }: { onClose: () => void }) {
         </div>
       </Field>
 
+      <h3 className="section-title">Add a preset</h3>
+      <p className="muted">Ready-made profiles to start from. Each one becomes a normal profile you can change or delete.</p>
+      <div className="presets">
+        {PRESETS.map((preset) => (
+          <div key={preset.id} className="preset">
+            <span className="preset__emoji" aria-hidden="true">
+              {preset.emoji}
+            </span>
+            <div className="preset__text">
+              <strong>{preset.name}</strong>
+              <span className="muted">{preset.description}</span>
+            </div>
+            <Btn
+              onClick={() => {
+                const built = preset.build();
+                dispatch({ kind: 'importProfile', profile: built });
+                dispatch({ kind: 'selectProfile', profileId: built.id });
+                toast('success', `Added "${preset.name}"`, 'It is selected now. Rename, change or delete it any time.');
+              }}
+            >
+              Add
+            </Btn>
+          </div>
+        ))}
+      </div>
+
+      <h3 className="section-title">Your profiles</h3>
       <ul className="profilelist">
         {data.profiles.map((p) => (
           <li key={p.id} className={p.id === profile.id ? 'is-active' : ''}>

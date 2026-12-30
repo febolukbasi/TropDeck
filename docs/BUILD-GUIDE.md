@@ -102,7 +102,9 @@ The status pill turns green. The starter buttons (Live, Starting soon, BRB, Mic,
 
 | Step | Examples |
 |---|---|
-| **OBS** | Switch scene, start/stop stream or recording, mute an input, show/hide a source, studio mode |
+| **OBS** | Switch scene, start/stop stream or recording, mute an input, show/hide a source, studio mode, **clip that** (save replay buffer), virtual camera |
+| **Counter** | +1 / −1 / reset / set: a death counter, wins, push-ups. It can write to a `.txt` file that OBS shows on stream |
+| **PC & Windows** | Screenshot (snip), show desktop, lock PC, Task Manager, calculator, File Explorer, Windows settings |
 | **Media & volume** | Play/pause, next/previous track, volume up/down (you pick the step size), mute: works with Spotify, YouTube and most players |
 | **Play sound** | Soundboard: airhorn, applause, your own clips |
 | **Keyboard shortcut** | Any key combo, for example Discord mute or a game key |
@@ -111,6 +113,31 @@ The status pill turns green. The starter buttons (Live, Starting soon, BRB, Mic,
 | **Text & clipboard** | Type or paste a saved text, like your socials or a !command |
 | **Go to page** | Switch the deck to another page, for example a sound-effects page |
 | **Wait** | Pause between steps in a macro |
+
+### Presets: start with a ready-made profile
+
+Under **Profiles → Add a preset** you can add a complete profile in one click. Each one is a normal profile you can rename, change or delete.
+
+| Preset | What's on it |
+|---|---|
+| 🎮 **Streaming starter** | OBS scenes (Live, Starting soon, BRB, hold BRB for Ending), mic mute, record, airhorn, a sound-effects page |
+| 🎧 **Music & media** | Previous, play/pause, next, stop, volume −/+, mute, Spotify, YouTube Music, SoundCloud |
+| 🖥️ **Everyday PC** | Screenshot, show desktop, lock, Explorer, copy/paste/undo/redo, Task Manager, calculator, settings, Google, volume |
+| 🕹️ **Gaming & Discord** | Discord mute/deafen (Discord's default shortcuts), clip that, screenshot, Discord, Steam, music, "GG WP!" and "brb" chat lines |
+| 🛠️ **Streamer tools** | Death counter +1/−1/reset, clip that, replay buffer, virtual cam, mic, stream, four scenes, socials/Discord/thanks chat lines |
+
+The OBS buttons in the presets use common scene names (Live, Starting soon, BRB, Ending) and the mic input "Mic/Aux". If yours are called something else, open the button and pick your own from the list.
+
+### Tips and good combinations
+
+- **Hold for a second action.** Every button can do something else when you hold it. Example: tap = BRB scene, hold = Ending scene. Or tap = next song, hold = previous song.
+- **Macros: several steps on one key.** Example "Going live": switch to *Starting soon* → wait 5 minutes → switch to *Live* → unmute mic. Or "Be right back": BRB scene → mute mic → play a sound.
+- **Death counter on stream.** Add a Counter step, choose a file (for example `deaths.txt`) and in OBS add a **Text** source with **Read from file**. Put +1 on one key and hold-to-reset on the same key.
+- **Clip that!** In OBS, turn on the replay buffer (Settings → Output → Replay Buffer, then *Start Replay Buffer*). One press saves the last 30 seconds (or whatever you set) as a clip.
+- **Pages = folders.** Keep the main page for daily things and put extras on other pages (sounds, music, games) with a "Go to page" button and a Back button.
+- **Discord.** The Gaming preset uses Discord's default shortcuts (Ctrl+Shift+M mute, Ctrl+Shift+D deafen). If you changed them in Discord, change the button too.
+- **Without the app.** If TropDeck is closed, the pad still sends F13–F24. Use them as hotkeys in OBS, Discord or games, so the pad keeps working without the app.
+- **Colours tell you what's on.** OBS scene, mute and record buttons glow brighter while active, so you can see at a glance if you're live or muted.
 
 ---
 

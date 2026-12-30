@@ -38,7 +38,9 @@ export const ACTION_DEFAULT_CONFIG: { [K in ActionType]: ActionConfigMap[K] } = 
   clipboard: { mode: 'copy', text: '', blurFirst: true },
   delay: { ms: 500 },
   navigate: { target: 'page', pageId: undefined },
-  media: { command: 'playPause', steps: 3 }
+  media: { command: 'playPause', steps: 3 },
+  system: { command: 'screenshot' },
+  counter: { name: 'Deaths', op: 'add', amount: 1, filePath: '', format: '{name}: {count}' }
 };
 
 export const ACTION_LABELS: Record<ActionType, string> = {
@@ -50,7 +52,9 @@ export const ACTION_LABELS: Record<ActionType, string> = {
   clipboard: 'Text & clipboard',
   delay: 'Wait',
   navigate: 'Go to page',
-  media: 'Media & volume'
+  media: 'Media & volume',
+  system: 'PC & Windows',
+  counter: 'Counter'
 };
 
 export const ACTION_ICONS: Record<ActionType, string> = {
@@ -62,7 +66,9 @@ export const ACTION_ICONS: Record<ActionType, string> = {
   clipboard: '📋',
   delay: '⏱️',
   navigate: '🧭',
-  media: '⏯️'
+  media: '⏯️',
+  system: '🖥️',
+  counter: '🔢'
 };
 
 export function createAction<T extends ActionType>(type: T): DeckAction<T> {
@@ -218,7 +224,8 @@ export function defaultData(): AppData {
     profiles: [profile],
     sounds: [],
     settings: defaultSettings(),
-    activity: []
+    activity: [],
+    counters: {}
   };
 }
 

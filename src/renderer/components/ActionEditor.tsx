@@ -9,7 +9,7 @@ import { Btn, Field, Toggle } from './ui';
 import HotkeyInput from './HotkeyInput';
 import { useBrowsers, withSaved } from '../hooks/useBrowsers';
 
-const ORDER: ActionType[] = ['sound', 'obs', 'media', 'hotkey', 'launch', 'url', 'clipboard', 'delay', 'navigate'];
+const ORDER: ActionType[] = ['sound', 'obs', 'media', 'counter', 'system', 'hotkey', 'launch', 'url', 'clipboard', 'delay', 'navigate'];
 
 export default function ActionEditor({
   actions,
@@ -289,6 +289,11 @@ function ActionConfigForm({
                 <option value="setInputMute">Mute or unmute</option>
                 <option value="setInputVolume">Set volume</option>
               </optgroup>
+              <optgroup label="Clips & camera">
+                <option value="saveReplay">Clip that! (save replay buffer)</option>
+                <option value="toggleReplayBuffer">Start or stop the replay buffer</option>
+                <option value="toggleVirtualCam">Start or stop the virtual camera</option>
+              </optgroup>
               <optgroup label="Media">
                 <option value="restartMedia">Restart media source</option>
                 <option value="playPauseMedia">Play or pause media source</option>
@@ -470,6 +475,83 @@ function ActionConfigForm({
           {/^https?:/i.test(cfg.url.trim()) && (
             <ButtonBrowserPicker value={cfg.browser ?? ''} onChange={(browser) => set({ browser })} />
           )}
+        </>
+      );
+    }
+
+    case 'system': {
+      const cfg = action.config as ActionConfigMap['system'];
+      return (
+        <Field label="What should it do?">
+          <select value={cfg.command} onChange={(e) => set({ command: e.target.value })}>
+            <option value="screenshot">Take a screenshot (snip a part of the screen)</option>
+            <option value="showDesktop">Show the desktop (press again to bring windows back)</option>
+            <option value="lockPc">Lock the PC</option>
+            <option value="taskManager">Open Task Manager</option>
+            <option value="calculator">Open the calculator</option>
+            <option value="explorer">Open File Explorer</option>
+            <option value="settings">Open Windows settings</option>
+          </select>
+        </Field>
+      );
+    }
+
+    case 'counter': {
+      const cfg = action.config as ActionConfigMap['counter'];
+      const current = data.counters?.[cfg.name] ?? 0;
+      return (
+        <>
+          <Field label="Counter name" hint={`Right now: ${current}. Buttons with the same name share one counter (e.g. a +1 and a −1 button).`}>
+            <input value={cfg.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} />
+          </Field>
+          <div className="row">
+            <Field label="On press">
+              <select value={cfg.op} onChange={(e) => set({ op: e.target.value, amount: e.target.value === 'set' ? 0 : Math.max(1, cfg.amount) })}>
+                <option value="add">Add</option>
+                <option value="subtract">Subtract</option>
+                <option value="reset">Reset to 0</option>
+                <option value="set">Set to</option>
+              </select>
+            </Field>
+            {cfg.op !== 'reset' && (
+              <Field label={cfg.op === 'set' ? 'Value' : 'Amount'}>
+                <input
+                  type="number"
+                  value={cfg.amount}
+                  min={cfg.op === 'set' ? undefined : 1}
+                  onChange={(e) => set({ amount: Math.round(Number(e.target.value) || 0) })}
+                />
+              </Field>
+            )}
+          </div>
+          <Field label="Show it on stream (optional)" hint="Saves the text to a .txt file. In OBS: add a Text source, tick “Read from file” and pick this file.">
+            <div className="row row--tight">
+              <input value={cfg.filePath} readOnly placeholder="No file: just count" />
+              <Btn
+                onClick={async () => {
+                  const path = await window.tropdeck.dialog.pickTextFile();
+                  if (path) set({ filePath: path });
+                }}
+              >
+                Choose file…
+              </Btn>
+              {cfg.filePath && (
+                <Btn variant="quiet" onClick={() => set({ filePath: '' })}>
+                  Remove
+                </Btn>
+              )}
+            </div>
+          </Field>
+          {cfg.filePath && (
+            <Field label="Text in the file" hint="{name} and {count} are filled in, e.g. “Deaths: 7”.">
+              <input value={cfg.format} maxLength={120} onChange={(e) => set({ format: e.target.value })} />
+            </Field>
+          )}
+          <div className="row row--tight">
+            <Btn variant="quiet" onClick={() => dispatch({ kind: 'setCounter', name: cfg.name, value: 0 })}>
+              Reset {cfg.name} to 0 now
+            </Btn>
+          </div>
         </>
       );
     }

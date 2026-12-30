@@ -7,6 +7,9 @@ export interface RunContext {
   settings: AppSettings;
   navigate: (target: string, pageId?: string) => void;
   signal: { cancelled: boolean };
+  /** Named counters (Counter step). Optional so older callers and tests keep working. */
+  getCounter?: (name: string) => number;
+  setCounter?: (name: string, value: number) => void;
 }
 
 export interface ActionHandler<T extends ActionType = ActionType> {
@@ -229,3 +232,63 @@ export function describeAction(action: DeckAction, sounds: SoundEntry[]): string
   if (!handler) return `Unknown action "${action.type}"`;
   return handler.describe(action, { sounds });
 }
+
+const SYSTEM_TEXT: Record<string, string> = {
+  screenshot: 'Take a screenshot (snip)',
+  showDesktop: 'Show the desktop',
+  lockPc: 'Lock the PC',
+  taskManager: 'Open Task Manager',
+  calculator: 'Open the calculator',
+  explorer: 'Open File Explorer',
+  settings: 'Open Windows settings'
+};
+
+register<'system'>({
+  type: 'system',
+  label: ACTION_LABELS.system,
+  describe: (action) => SYSTEM_TEXT[(action.config as ActionConfigMap['system']).command] ?? 'PC action',
+  run: async (action) => {
+    const cfg = action.config as ActionConfigMap['system'];
+    unwrap(await window.tropdeck.system.command(cfg.command));
+  }
+});
+
+/** The new value of a counter after one press. */
+export function nextCount(current: number, op: string, amount: number): number {
+  switch (op) {
+    case 'subtract':
+      return current - amount;
+    case 'reset':
+      return 0;
+    case 'set':
+      return amount;
+    default:
+      return current + amount;
+  }
+}
+
+export function counterText(format: string, name: string, count: number): string {
+  return (format || '{count}').replace(/\{name\}/g, name).replace(/\{count\}/g, String(count));
+}
+
+register<'counter'>({
+  type: 'counter',
+  label: ACTION_LABELS.counter,
+  describe: (action) => {
+    const cfg = action.config as ActionConfigMap['counter'];
+    const verb: Record<string, string> = {
+      add: `${cfg.name} +${cfg.amount}`,
+      subtract: `${cfg.name} −${cfg.amount}`,
+      reset: `Reset ${cfg.name}`,
+      set: `Set ${cfg.name} to ${cfg.amount}`
+    };
+    return verb[cfg.op] ?? cfg.name;
+  },
+  run: async (action, ctx) => {
+    const cfg = action.config as ActionConfigMap['counter'];
+    if (!ctx.getCounter || !ctx.setCounter) throw new Error('Counters are not available here.');
+    const value = nextCount(ctx.getCounter(cfg.name), cfg.op, cfg.amount);
+    ctx.setCounter(cfg.name, value);
+    if (cfg.filePath) unwrap(await window.tropdeck.system.writeText(cfg.filePath, counterText(cfg.format, cfg.name, value)));
+  }
+});

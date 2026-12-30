@@ -5,6 +5,7 @@ import { MAX_ACTIVITY } from './validate';
 export type DataAction =
   | { kind: 'replaceAll'; data: AppData }
   | { kind: 'addProfile'; name: string }
+  | { kind: 'setCounter'; name: string; value: number }
   | { kind: 'importProfile'; profile: Profile }
   | { kind: 'renameProfile'; profileId: string; name: string }
   | { kind: 'duplicateProfile'; profileId: string }
@@ -256,6 +257,11 @@ export function reducer(state: AppData, action: DataAction): AppData {
         ...(next.activity ?? [])
       ].slice(0, MAX_ACTIVITY);
       return next;
+    }
+
+    case 'setCounter': {
+      const value = Math.max(-1e9, Math.min(1e9, Math.round(Number(action.value) || 0)));
+      return { ...state, counters: { ...(state.counters ?? {}), [action.name]: value } };
     }
 
     case 'clearActivity': {

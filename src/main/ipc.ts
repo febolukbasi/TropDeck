@@ -19,6 +19,8 @@ import {
   launchTarget,
   listBrowsers,
   openUrl,
+  runSystemCommand,
+  writeTextFile,
   sendMediaKey,
   pasteClipboard,
   sendCombo,
@@ -290,6 +292,36 @@ export function registerIpc(getWindow: () => BrowserWindow | null, setTrayProfil
   });
 
   ipcMain.handle('sys:browsers', () => listBrowsers());
+
+  ipcMain.handle('sys:command', async (_e, command) => {
+    try {
+      await runSystemCommand(command);
+      return ok();
+    } catch (err) {
+      logger.error('system', err);
+      return fail(err);
+    }
+  });
+
+  ipcMain.handle('sys:writeText', async (_e, { path, text }) => {
+    try {
+      await writeTextFile(String(path ?? ''), String(text ?? ''));
+      return ok();
+    } catch (err) {
+      logger.error('counter', err);
+      return fail(err);
+    }
+  });
+
+  ipcMain.handle('dialog:pickTextFile', async () => {
+    const win = getWindow();
+    const res = await dialog.showSaveDialog(win!, {
+      title: 'Where should the counter be saved? (Use this file in an OBS Text source)',
+      defaultPath: 'counter.txt',
+      filters: [{ name: 'Text file', extensions: ['txt'] }]
+    });
+    return res.canceled || !res.filePath ? null : res.filePath;
+  });
 
   ipcMain.handle('sys:media', async (_e, { command, steps }) => {
     try {

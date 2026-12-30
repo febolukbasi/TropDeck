@@ -269,6 +269,19 @@ export class ObsManager extends EventEmitter {
         }
         await this.obs.call('TriggerStudioModeTransition');
         break;
+      case 'saveReplay':
+        try {
+          await this.obs.call('SaveReplayBuffer');
+        } catch {
+          throw new Error('OBS could not save a clip. Turn on the replay buffer first (Settings → Output → Replay Buffer in OBS, then "Start Replay Buffer").');
+        }
+        break;
+      case 'toggleReplayBuffer':
+        await this.obs.call('ToggleReplayBuffer');
+        break;
+      case 'toggleVirtualCam':
+        await this.obs.call('ToggleVirtualCam');
+        break;
       default:
         throw new Error(`Unknown OBS command: ${String(c.command)}`);
     }

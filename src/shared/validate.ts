@@ -18,8 +18,10 @@ import {
   DeckButton,
   DeckPage,
   PressSource,
+  CounterOp,
   MediaCommand,
   Profile,
+  SystemCommand,
   SoundEntry
 } from './types';
 
@@ -32,8 +34,34 @@ const ACTION_TYPES: ActionType[] = [
   'clipboard',
   'delay',
   'navigate',
-  'media'
+  'media',
+  'system',
+  'counter'
 ];
+
+const SYSTEM_COMMANDS: SystemCommand[] = ['screenshot', 'showDesktop', 'lockPc', 'taskManager', 'calculator', 'explorer', 'settings'];
+const COUNTER_OPS: CounterOp[] = ['add', 'subtract', 'reset', 'set'];
+
+export function counterName(v: unknown): string {
+  const s = typeof v === 'string' ? v.trim().slice(0, 40) : '';
+  return s || 'Counter';
+}
+
+/** Counters may only write plain .txt files (given as a full path). */
+export function textFilePath(v: unknown): string {
+  const s = typeof v === 'string' ? v.trim().slice(0, 400) : '';
+  return /^([a-z]:[\\/]|\/|\\\\)/i.test(s) && /\.txt$/i.test(s) ? s : '';
+}
+
+export function sanitizeCounters(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isObj(raw)) return out;
+  for (const [k, v] of Object.entries(raw).slice(0, 200)) {
+    const n = Number(v);
+    if (Number.isFinite(n)) out[counterName(k)] = Math.max(-1e9, Math.min(1e9, Math.round(n)));
+  }
+  return out;
+}
 
 const MEDIA_COMMANDS: MediaCommand[] = ['playPause', 'next', 'previous', 'stop', 'volumeUp', 'volumeDown', 'mute'];
 
@@ -113,6 +141,11 @@ export function sanitizeAction(raw: unknown): DeckAction | null {
   }
 
   if (type === 'delay') config.ms = num(config.ms, 500, 0, MAX_DELAY_MS);
+  // pageId defaults to undefined, which the JSON-based clone of the defaults drops, so keep it explicitly.
+  if (type === 'navigate') {
+    if (typeof incoming.pageId === 'string' && incoming.pageId) config.pageId = incoming.pageId.slice(0, 100);
+    else delete config.pageId;
+  }
   if (type === 'sound') config.volume = num(config.volume, 0.8, 0, 1);
   if (type === 'hotkey') config.repeat = num(config.repeat, 1, 1, 50);
   if (type === 'media') {
@@ -120,6 +153,14 @@ export function sanitizeAction(raw: unknown): DeckAction | null {
     config.steps = Math.round(num(config.steps, 3, 1, 25));
   }
   if (type === 'url') config.browser = browserValue(config.browser, true);
+  if (type === 'system' && !SYSTEM_COMMANDS.includes(config.command as SystemCommand)) config.command = 'screenshot';
+  if (type === 'counter') {
+    config.name = counterName(config.name);
+    if (!COUNTER_OPS.includes(config.op as CounterOp)) config.op = 'add';
+    config.amount = Math.round(num(config.amount, 1, config.op === 'set' ? -1_000_000 : 1, 1_000_000));
+    config.filePath = textFilePath(config.filePath);
+    config.format = str(config.format, '{name}: {count}').slice(0, 120) || '{count}';
+  }
 
   return {
     id: str(raw.id) || uid('act'),
@@ -295,7 +336,8 @@ export function sanitizeAppData(raw: unknown): AppData {
     profiles,
     sounds,
     settings: sanitizeSettings(raw.settings),
-    activity: sanitizeActivity(raw.activity)
+    activity: sanitizeActivity(raw.activity),
+    counters: sanitizeCounters(raw.counters)
   };
 }
 

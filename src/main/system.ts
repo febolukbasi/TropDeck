@@ -3,7 +3,9 @@ import { spawn } from 'node:child_process';
 import { access, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { isSafeUrl } from '../shared/validate';
-import type { MediaCommand } from '../shared/types';
+import type { MediaCommand, SystemCommand } from '../shared/types';
+import { writeFile } from 'node:fs/promises';
+import { textFilePath } from '../shared/validate';
 import { mediaPresses, mediaScript } from '../shared/media';
 import { MAC_KEY_CODES, comboToSendKeys, escapeSendKeys, parseCombo, splitArgs } from '../shared/keys';
 import { logger } from './logger';
@@ -327,4 +329,49 @@ export async function sendMediaKey(command: MediaCommand, steps = 1): Promise<vo
   } else {
     throw new Error('Media keys are only supported on Windows and Linux for now.');
   }
+}
+
+// ---- PC & Windows -------------------------------------------------------------------
+function startDetached(command: string, args: string[] = []): void {
+  const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: false });
+  child.on('error', (err) => logger.error('system', `${command}: ${err.message}`));
+  child.unref();
+}
+
+/** Small everyday Windows actions: screenshot, show desktop, lock and a few built-in apps. */
+export async function runSystemCommand(command: SystemCommand): Promise<void> {
+  if (process.platform !== 'win32') throw new Error('These PC actions are only available on Windows.');
+  switch (command) {
+    case 'screenshot':
+      await shell.openExternal('ms-screenclip:'); // the Snipping Tool overlay, same as Win+Shift+S
+      return;
+    case 'showDesktop':
+      await powershell('(New-Object -ComObject Shell.Application).ToggleDesktop()');
+      return;
+    case 'lockPc':
+      startDetached('rundll32.exe', ['user32.dll,LockWorkStation']);
+      return;
+    case 'taskManager':
+      startDetached('taskmgr.exe');
+      return;
+    case 'calculator':
+      startDetached('calc.exe');
+      return;
+    case 'explorer':
+      startDetached('explorer.exe');
+      bringToFront('explorer', 900);
+      return;
+    case 'settings':
+      await shell.openExternal('ms-settings:');
+      return;
+    default:
+      throw new Error(`Unknown PC action "${String(command)}".`);
+  }
+}
+
+/** Writes a counter's text to its .txt file (only full paths ending in .txt are allowed). */
+export async function writeTextFile(path: string, text: string): Promise<void> {
+  const safe = textFilePath(path);
+  if (!safe) throw new Error('Counters can only write to a .txt file. Pick the file again.');
+  await writeFile(safe, String(text ?? '').slice(0, 2000), 'utf8');
 }

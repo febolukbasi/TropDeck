@@ -1,6 +1,16 @@
 /** Shown once in the "What's new" note after TropDeck updates to that version. Newest first. */
 export const CHANGELOG: { version: string; notes: string[] }[] = [
   {
+    version: '1.3.0',
+    notes: [
+      'Presets: ready-made profiles you add with one click under Profiles → Add a preset: Music & media, Everyday PC, Gaming & Discord, Streamer tools and the Streaming starter.',
+      'New "Counter" step: +1, −1, reset or set, e.g. a death counter. It can write to a .txt file that OBS shows on stream.',
+      'New "PC & Windows" step: screenshot, show desktop, lock PC, Task Manager, calculator, File Explorer and Windows settings.',
+      'OBS: "Clip that!" (save the replay buffer), start/stop the replay buffer and the virtual camera.',
+      'Fixed "Go to page" steps forgetting their page after a restart. If your Sounds button no longer opens its page, edit it once and pick the page again.'
+    ]
+  },
+  {
     version: '1.2.0',
     notes: [
       'New "Media & volume" step: play/pause, next and previous track, stop, volume up/down (you choose how much) and mute. Works with Spotify, YouTube in the browser and most players.',

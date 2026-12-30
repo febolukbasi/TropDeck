@@ -230,6 +230,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // ---- run a button --------------------------------------------------------
   const wakeRef = useRef<() => void>(() => undefined);
+  // Counters change mid-macro (e.g. +1 then write), faster than React re-renders, so keep a live copy.
+  const countersRef = useRef<Record<string, number>>(data.counters ?? {});
+  useEffect(() => {
+    countersRef.current = data.counters ?? {};
+  }, [data.counters]);
   const runButton = useCallback(
     async (button: DeckButton, opts: { source?: PressSource; hold?: boolean } = {}) => {
       wakeRef.current();
@@ -247,7 +252,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const report = await macroExecutor.run(target, {
         sounds: dataRef.current.sounds,
         settings: dataRef.current.settings,
-        navigate
+        navigate,
+        getCounter: (name) => countersRef.current[name] ?? 0,
+        setCounter: (name, value) => {
+          countersRef.current = { ...countersRef.current, [name]: value };
+          dispatch({ kind: 'setCounter', name, value });
+        }
       });
       if (report.cancelled) toast('info', `Stopped "${button.name}"`);
       else if (!report.ok) toast('error', `"${button.name}" had a problem`, report.errors.join('\n'));

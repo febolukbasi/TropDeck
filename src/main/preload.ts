@@ -2,6 +2,7 @@ import type { UpdateState } from './updater';
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
   MediaCommand,
+  SystemCommand,
   ActionConfigMap,
   AppData,
   AppSettings,
@@ -33,6 +34,7 @@ const api = {
     pickImage: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickImage'),
     pickFile: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickFile'),
     pickFolder: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickFolder'),
+    pickTextFile: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickTextFile'),
     confirm: (opts: { title: string; message: string; detail?: string; danger?: boolean }): Promise<boolean> =>
       ipcRenderer.invoke('dialog:confirm', opts),
     message: (opts: { title: string; message: string; detail?: string }): Promise<void> =>
@@ -61,6 +63,8 @@ const api = {
     openUrl: (url: string, browser = ''): Promise<Result> => ipcRenderer.invoke('sys:openUrl', url, browser),
     browsers: (): Promise<{ name: string; path: string }[]> => ipcRenderer.invoke('sys:browsers'),
     media: (command: MediaCommand, steps = 1): Promise<Result> => ipcRenderer.invoke('sys:media', { command, steps }),
+    command: (command: SystemCommand): Promise<Result> => ipcRenderer.invoke('sys:command', command),
+    writeText: (path: string, text: string): Promise<Result> => ipcRenderer.invoke('sys:writeText', { path, text }),
     launch: (target: string, args: string, kind: string): Promise<Result> =>
       ipcRenderer.invoke('sys:launch', { target, args, kind }),
     fileExists: (path: string): Promise<boolean> => ipcRenderer.invoke('sys:fileExists', path),

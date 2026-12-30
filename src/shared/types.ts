@@ -14,7 +14,13 @@ export type ActionType =
   | 'clipboard'
   | 'delay'
   | 'navigate'
-  | 'media';
+  | 'media'
+  | 'system'
+  | 'counter';
+
+export type SystemCommand = 'screenshot' | 'showDesktop' | 'lockPc' | 'taskManager' | 'calculator' | 'explorer' | 'settings';
+
+export type CounterOp = 'add' | 'subtract' | 'reset' | 'set';
 
 export type MediaCommand = 'playPause' | 'next' | 'previous' | 'stop' | 'volumeUp' | 'volumeDown' | 'mute';
 
@@ -37,7 +43,10 @@ export type ObsCommand =
   | 'playPauseMedia'
   | 'stopMedia'
   | 'setStudioMode'
-  | 'triggerTransition';
+  | 'triggerTransition'
+  | 'saveReplay'
+  | 'toggleReplayBuffer'
+  | 'toggleVirtualCam';
 
 export type ClipboardMode = 'copy' | 'type' | 'paste' | 'clear';
 
@@ -97,6 +106,19 @@ export interface ActionConfigMap {
     command: MediaCommand;
     /** Volume up/down only: how many 2% steps per press. */
     steps: number;
+  };
+  system: {
+    command: SystemCommand;
+  };
+  counter: {
+    /** Counters with the same name share one value, e.g. a +1 and a -1 button. */
+    name: string;
+    op: CounterOp;
+    amount: number;
+    /** Optional .txt file that gets the text below on every change (show it in OBS with a Text source). */
+    filePath: string;
+    /** {name} and {count} are filled in. */
+    format: string;
   };
 }
 
@@ -238,6 +260,8 @@ export interface AppData {
   settings: AppSettings;
   /** Newest first, capped. Powers "Recent activity" and the weekly stats. */
   activity: ActivityEntry[];
+  /** Current value of each named counter. */
+  counters: Record<string, number>;
 }
 
 export type ObsStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
