@@ -93,7 +93,7 @@ export function setupUpdater(getWindow: () => BrowserWindow | null) {
     return state;
   });
   ipcMain.handle('update:install', () => {
-    if (state.status === 'ready') setImmediate(() => autoUpdater.quitAndInstall(false, true));
+    if (state.status === 'ready') setImmediate(() => autoUpdater.quitAndInstall(true, true)); // silent: no installer wizard, reopens by itself
   });
   ipcMain.handle('update:openReleases', () => shell.openExternal(RELEASES_URL));
 

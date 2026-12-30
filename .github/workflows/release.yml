@@ -41,6 +41,18 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npm test
+      - name: Check the bring-to-front PowerShell script
+        shell: pwsh
+        run: |
+          node scripts/extract-ps.mjs | Set-Content -Encoding utf8 front.ps1
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/front.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors; exit 1 }
+          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File front.ps1 -name explorer
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File front.ps1 -name '::browser'
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Remove-Item front.ps1
       - name: Build and publish the installer + portable app
         run: npm run release
         env:
