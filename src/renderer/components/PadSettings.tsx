@@ -76,6 +76,15 @@ export default function PadSettings({ settings, save }: { settings: AppSettings;
             ]}
           />
         </Field>
+        <Field label="Dim keys when idle" hint="After this long without a press. Never while live or recording.">
+          <select value={String(hw.idleDimMinutes)} onChange={(e) => set({ idleDimMinutes: Number(e.target.value) })}>
+            <option value="0">Never</option>
+            <option value="5">After 5 minutes</option>
+            <option value="10">After 10 minutes</option>
+            <option value="30">After 30 minutes</option>
+            <option value="60">After 1 hour</option>
+          </select>
+        </Field>
         <Field label={`LED brightness (${hw.brightness})`}>
           <input type="range" min={1} max={31} value={hw.brightness} onChange={(e) => set({ brightness: Number(e.target.value) })} />
         </Field>

@@ -8,6 +8,7 @@ import TopBar from './components/TopBar';
 import ButtonGrid from './components/ButtonGrid';
 import ButtonEditor from './components/ButtonEditor';
 import SettingsModal from './components/SettingsModal';
+import WhatsNew from './components/WhatsNew';
 import Soundboard from './components/Soundboard';
 import ProfilesModal from './components/ProfilesModal';
 import LogsModal from './components/LogsModal';
@@ -201,6 +202,7 @@ export default function App() {
       {panels.profiles && <ProfilesModal onClose={() => setPanel('profiles', false)} />}
       {panels.logs && <LogsModal onClose={() => setPanel('logs', false)} />}
 
+      <WhatsNew />
       <Toasts />
     </div>
   );

@@ -138,7 +138,7 @@ export function defaultSettings(): AppSettings {
       maxSimultaneous: 8,
       stopPreviousOnPlay: false
     },
-    ui: { locked: false, lastPageId: null, buttonSize: 112, showWelcome: true, setupDismissed: false },
+    ui: { locked: false, lastPageId: null, buttonSize: 112, showWelcome: true, setupDismissed: false, lastSeenVersion: '' },
     hardware: {
       enabled: true,
       autoConnect: true,
@@ -147,6 +147,7 @@ export function defaultSettings(): AppSettings {
       mirrorPresses: true,
       rotation: 90, // cable pointing away from you: keys left, Pico right (as in the TropDeck case)
       brightness: 8,
+      idleDimMinutes: 10,
       syncLeds: true
     }
   };

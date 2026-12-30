@@ -168,3 +168,19 @@ test('only safe URL schemes are allowed through', () => {
     assert.equal(isSafeUrl(bad), false, `${bad} should be blocked`);
   }
 });
+
+test('1.1.1 settings: idle dimming and last seen version are kept and clamped', () => {
+  const ok = sanitizeAppData({ ...defaultData(), settings: { ...defaultData().settings,
+    hardware: { ...defaultData().settings.hardware, idleDimMinutes: 30 },
+    ui: { ...defaultData().settings.ui, lastSeenVersion: '1.1.0' } } });
+  assert.equal(ok.settings.hardware.idleDimMinutes, 30);
+  assert.equal(ok.settings.ui.lastSeenVersion, '1.1.0');
+  const bad = sanitizeAppData({ ...defaultData(), settings: { ...defaultData().settings,
+    hardware: { ...defaultData().settings.hardware, idleDimMinutes: 9999, rotation: 45 } } });
+  assert.equal(bad.settings.hardware.idleDimMinutes, 120);
+  assert.equal(bad.settings.hardware.rotation, 90);
+  const old = sanitizeAppData({ ...defaultData(), settings: { ...defaultData().settings,
+    hardware: { enabled: true }, ui: {} } });
+  assert.equal(old.settings.hardware.idleDimMinutes, 10);
+  assert.equal(old.settings.ui.lastSeenVersion, '');
+});

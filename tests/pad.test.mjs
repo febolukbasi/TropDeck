@@ -101,7 +101,7 @@ test('hold actions and pad settings survive a save and reload, and bad values ar
   assert.deepEqual(reloaded.settings.hardware, data.settings.hardware);
 
   const messy = sanitizeAppData({ settings: { hardware: { rotation: 45, brightness: 99, rows: 0 } }, activity: [{ nope: 1 }, { ts: 1, buttonId: 'b', source: 'evil' }] });
-  assert.equal(messy.settings.hardware.rotation, 0);
+  assert.equal(messy.settings.hardware.rotation, 90); // falls back to the default (cable away from you)
   assert.equal(messy.settings.hardware.brightness, 31);
   assert.equal(messy.settings.hardware.rows, 1);
   assert.equal(messy.activity.length, 1);

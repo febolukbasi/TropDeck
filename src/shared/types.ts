@@ -182,6 +182,8 @@ export interface AppSettings {
     buttonSize: number;
     showWelcome: boolean;
     setupDismissed: boolean;
+    /** Version whose "What's new" note was last shown. */
+    lastSeenVersion: string;
   };
   hardware: HardwareSettings;
 }
@@ -199,6 +201,8 @@ export interface HardwareSettings {
   rotation: number;
   /** LED brightness, 1-31. */
   brightness: number;
+  /** Dim the keys after this many minutes without a press (0 = never). Never dims while live or recording. */
+  idleDimMinutes: number;
   /** Colour the pad's keys to match the buttons on screen. */
   syncLeds: boolean;
 }

@@ -232,7 +232,8 @@ export function sanitizeSettings(raw: unknown): AppSettings {
       lastPageId: typeof u.lastPageId === 'string' ? u.lastPageId : null,
       buttonSize: Math.round(num(u.buttonSize, base.ui.buttonSize, 72, 220)),
       showWelcome: bool(u.showWelcome, base.ui.showWelcome),
-      setupDismissed: bool(u.setupDismissed, base.ui.setupDismissed)
+      setupDismissed: bool(u.setupDismissed, base.ui.setupDismissed),
+      lastSeenVersion: typeof u.lastSeenVersion === 'string' ? u.lastSeenVersion.slice(0, 32) : ''
     },
     hardware: {
       enabled: bool(h.enabled, base.hardware.enabled),
@@ -240,8 +241,9 @@ export function sanitizeSettings(raw: unknown): AppSettings {
       rows: Math.round(num(h.rows, base.hardware.rows, 1, 8)),
       cols: Math.round(num(h.cols, base.hardware.cols, 1, 8)),
       mirrorPresses: bool(h.mirrorPresses, base.hardware.mirrorPresses),
-      rotation: [0, 90, 180, 270].includes(Number(h.rotation)) ? Number(h.rotation) : 0,
+      rotation: [0, 90, 180, 270].includes(Number(h.rotation)) ? Number(h.rotation) : base.hardware.rotation,
       brightness: Math.round(num(h.brightness, base.hardware.brightness, 1, 31)),
+      idleDimMinutes: Math.round(num(h.idleDimMinutes, base.hardware.idleDimMinutes, 0, 120)),
       syncLeds: bool(h.syncLeds, base.hardware.syncLeds)
     }
   };

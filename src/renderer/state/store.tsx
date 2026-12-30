@@ -229,8 +229,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [pageId, ready, data.settings.ui.lastPageId]);
 
   // ---- run a button --------------------------------------------------------
+  const wakeRef = useRef<() => void>(() => undefined);
   const runButton = useCallback(
     async (button: DeckButton, opts: { source?: PressSource; hold?: boolean } = {}) => {
+      wakeRef.current();
       const hold = Boolean(opts.hold);
       if (button.requireConfirm) {
         const okToRun = await window.tropdeck.dialog.confirm({
@@ -327,6 +329,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const hw = dataRef.current.settings.hardware;
       const pg = pageRef.current;
       if (down) {
+        wakeRef.current();
         if (!pg) return;
         const slot = padKeyToSlot(key, hw, pg);
         const button = slot === null ? null : pg.slots[slot];
@@ -378,9 +381,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     padLink.setLeds(colors);
   }, [pad.status, pad.keys, hw, page, running, obs, helloTick]);
 
+  // Idle dimming: after a while without a press the keys drop to the lowest brightness,
+  // and the next press (on the pad or on screen) brings them straight back. Never while live/recording.
+  const [padIdle, setPadIdle] = useState(false);
+  const lastPressAt = useRef(Date.now());
+  const wakePad = useCallback(() => {
+    lastPressAt.current = Date.now();
+    setPadIdle(false);
+  }, []);
+  wakeRef.current = wakePad;
   useEffect(() => {
-    if (pad.status === 'connected') padLink.setBrightness(hw.brightness);
-  }, [pad.status, hw.brightness, helloTick]);
+    const minutes = hw.idleDimMinutes;
+    if (!minutes || obs.streaming || obs.recording) {
+      setPadIdle(false);
+      return;
+    }
+    const tick = () => setPadIdle(Date.now() - lastPressAt.current >= minutes * 60_000);
+    tick();
+    const id = window.setInterval(tick, 5_000);
+    return () => window.clearInterval(id);
+  }, [hw.idleDimMinutes, obs.streaming, obs.recording]);
+  useEffect(() => {
+    if (pad.status === 'connected') padLink.setBrightness(padIdle ? 1 : hw.brightness);
+  }, [pad.status, hw.brightness, padIdle, helloTick]);
 
   const padPressed = useMemo(() => {
     if (!hw.mirrorPresses || !page) return [];

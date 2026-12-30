@@ -84,6 +84,8 @@ Even without the app, the pad works as a keyboard: the keys send **F13–F24** (
 3. **Connect the pad:** close any code.circuitpython.org tab first, because it holds on to the pad. Then click **Connect** in the *Get set up* box. After this first time, the app connects on its own.
 4. **Orientation:** go to the gear icon → **Pad** → **Orientation** and pick the way the USB cable points as you look at the pad. In the case (keys left, Pico right) that's **Away from you**, the default. Press the top-left key: the top-left square in the test grid should light up.
 
+**Idle dimming:** the keys dim after 10 minutes without a press and brighten again on the next press. They never dim while you're live or recording. Change it under gear icon → **Pad** → **Dim keys when idle**.
+
 **Updates:** go to gear icon → **General** → **Check for updates**. The app also checks by itself shortly after it starts and shows an **Update** button in the top bar when there's a new version.
 
 ---
