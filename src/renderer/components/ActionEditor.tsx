@@ -1,0 +1,551 @@
+import React, { useState } from 'react';
+import { ActionConfigMap, ActionType, DeckAction, DeckPage } from '@shared/types';
+import { ACTION_ICONS, ACTION_LABELS, createAction } from '@shared/defaults';
+import { MAX_DELAY_MS } from '@shared/validate';
+import { useApp } from '../state/store';
+import { describeAction } from '../actions/registry';
+import { audioEngine } from '../audio/AudioEngine';
+import { Btn, Field, Toggle } from './ui';
+import HotkeyInput from './HotkeyInput';
+
+const ORDER: ActionType[] = ['sound', 'obs', 'hotkey', 'launch', 'url', 'clipboard', 'delay', 'navigate'];
+
+export default function ActionEditor({
+  actions,
+  onChange,
+  pages
+}: {
+  actions: DeckAction[];
+  onChange: (actions: DeckAction[]) => void;
+  pages: DeckPage[];
+}) {
+  const { data } = useApp();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const update = (id: string, patch: Partial<DeckAction>) =>
+    onChange(actions.map((a) => (a.id === id ? ({ ...a, ...patch } as DeckAction) : a)));
+
+  const move = (index: number, delta: number) => {
+    const next = [...actions];
+    const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    onChange(next);
+  };
+
+  return (
+    <div className="actions">
+      <ol className="actions__list">
+        {actions.map((action, index) => (
+          <li key={action.id} className={`actionrow${action.enabled ? '' : ' is-off'}`}>
+            <div className="actionrow__head">
+              <span className="actionrow__index">{index + 1}</span>
+              <span className="actionrow__icon" aria-hidden="true">
+                {ACTION_ICONS[action.type]}
+              </span>
+              <button
+                className="actionrow__title"
+                onClick={() => setOpenId(openId === action.id ? null : action.id)}
+                aria-expanded={openId === action.id}
+              >
+                {describeAction(action, data.sounds)}
+              </button>
+              <div className="actionrow__tools">
+                <button onClick={() => move(index, -1)} title="Move up" disabled={index === 0}>
+                  ↑
+                </button>
+                <button onClick={() => move(index, 1)} title="Move down" disabled={index === actions.length - 1}>
+                  ↓
+                </button>
+                <button
+                  onClick={() => update(action.id, { enabled: !action.enabled })}
+                  title={action.enabled ? 'Turn this step off' : 'Turn this step on'}
+                >
+                  {action.enabled ? '◉' : '○'}
+                </button>
+                <button
+                  className="is-danger"
+                  onClick={() => onChange(actions.filter((a) => a.id !== action.id))}
+                  title="Remove step"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {openId === action.id && (
+              <div className="actionrow__body">
+                <ActionConfigForm
+                  action={action}
+                  pages={pages}
+                  onChange={(config) => update(action.id, { config } as Partial<DeckAction>)}
+                />
+                <div className="row">
+                  <Field label="Wait before (ms)">
+                    <input
+                      type="number"
+                      min={0}
+                      max={MAX_DELAY_MS}
+                      value={action.delayBeforeMs}
+                      onChange={(e) => update(action.id, { delayBeforeMs: clampMs(e.target.value) })}
+                    />
+                  </Field>
+                  <Field label="Wait after (ms)">
+                    <input
+                      type="number"
+                      min={0}
+                      max={MAX_DELAY_MS}
+                      value={action.delayAfterMs}
+                      onChange={(e) => update(action.id, { delayAfterMs: clampMs(e.target.value) })}
+                    />
+                  </Field>
+                </div>
+                <Toggle
+                  checked={action.continueOnError}
+                  onChange={(v) => update(action.id, { continueOnError: v })}
+                  label="Keep going if this step fails"
+                  hint="Overrides the button's stop-on-error setting for this step only."
+                />
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+
+      {actions.length === 0 && <p className="muted">No steps yet. Add the first one below.</p>}
+
+      {adding ? (
+        <div className="actions__picker">
+          {ORDER.map((type) => (
+            <button
+              key={type}
+              onClick={() => {
+                const action = createAction(type);
+                onChange([...actions, action]);
+                setOpenId(action.id);
+                setAdding(false);
+              }}
+            >
+              <span aria-hidden="true">{ACTION_ICONS[type]}</span>
+              {ACTION_LABELS[type]}
+            </button>
+          ))}
+          <button className="is-quiet" onClick={() => setAdding(false)}>
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <Btn variant="primary" onClick={() => setAdding(true)}>
+          Add step
+        </Btn>
+      )}
+    </div>
+  );
+}
+
+function clampMs(raw: string): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.min(Math.round(n), MAX_DELAY_MS);
+}
+
+function ActionConfigForm({
+  action,
+  onChange,
+  pages
+}: {
+  action: DeckAction;
+  onChange: (config: DeckAction['config']) => void;
+  pages: DeckPage[];
+}) {
+  const { data, obs, dispatch, toast } = useApp();
+  const set = (patch: Record<string, unknown>) => onChange({ ...(action.config as object), ...patch } as DeckAction['config']);
+
+  switch (action.type) {
+    case 'sound': {
+      const cfg = action.config as ActionConfigMap['sound'];
+      const sound = data.sounds.find((s) => s.id === cfg.soundId);
+      return (
+        <>
+          <Field label="Sound" hint="Sounds come from the sound library. Add files there first.">
+            <div className="row row--tight">
+              <select value={cfg.soundId ?? ''} onChange={(e) => set({ soundId: e.target.value || null })}>
+                <option value="">— pick a sound —</option>
+                {data.sounds.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <Btn
+                onClick={async () => {
+                  const files = await window.tropdeck.dialog.pickAudio();
+                  if (files.length === 0) return;
+                  const entries = files.map((path) => ({
+                    id: `snd_${Math.random().toString(36).slice(2, 9)}`,
+                    name: path.split(/[\\/]/).pop() ?? 'Sound',
+                    path,
+                    volume: data.settings.audio.defaultVolume,
+                    addedAt: Date.now(),
+                    tags: []
+                  }));
+                  dispatch({ kind: 'addSounds', sounds: entries });
+                  set({ soundId: entries[0].id });
+                }}
+              >
+                Add file…
+              </Btn>
+              <Btn
+                disabled={!sound}
+                onClick={() =>
+                  sound &&
+                  audioEngine
+                    .preview(sound.path, cfg.volume, sound.name)
+                    .catch((err) => toast('error', 'Sound could not be played', String(err.message ?? err)))
+                }
+              >
+                Preview
+              </Btn>
+            </div>
+          </Field>
+          <div className="row">
+            <Field label={`Volume — ${Math.round(cfg.volume * 100)}%`}>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={cfg.volume}
+                onChange={(e) => set({ volume: Number(e.target.value) })}
+              />
+            </Field>
+            <Field label="Stop after (ms)" hint="0 keeps playing to the end.">
+              <input
+                type="number"
+                min={0}
+                value={cfg.stopAfterMs}
+                onChange={(e) => set({ stopAfterMs: clampMs(e.target.value) })}
+              />
+            </Field>
+          </div>
+          <Toggle checked={cfg.loop} onChange={(v) => set({ loop: v })} label="Loop until stopped" />
+          <Toggle checked={cfg.stopOthers} onChange={(v) => set({ stopOthers: v })} label="Stop other sounds first" />
+          <Toggle
+            checked={cfg.waitForEnd}
+            onChange={(v) => set({ waitForEnd: v })}
+            label="Wait for the sound to finish before the next step"
+          />
+        </>
+      );
+    }
+
+    case 'obs': {
+      const cfg = action.config as ActionConfigMap['obs'];
+      const needsScene = ['setScene', 'setSourceVisible', 'toggleSourceVisible'].includes(cfg.command);
+      const needsSource = ['setSourceVisible', 'toggleSourceVisible'].includes(cfg.command);
+      const needsInput = [
+        'setInputMute',
+        'toggleInputMute',
+        'setInputVolume',
+        'restartMedia',
+        'playPauseMedia',
+        'stopMedia'
+      ].includes(cfg.command);
+      const sceneSources = obs.sceneItems[cfg.sceneName ?? ''] ?? [];
+
+      return (
+        <>
+          {obs.status !== 'connected' && (
+            <p className="notice">
+              OBS is not connected, so the lists below are empty. You can still type names by hand and they will
+              be used once OBS connects.
+            </p>
+          )}
+          <Field label="What should OBS do?">
+            <select value={cfg.command} onChange={(e) => set({ command: e.target.value })}>
+              <optgroup label="Scenes">
+                <option value="setScene">Switch to scene</option>
+                <option value="triggerTransition">Transition (studio mode)</option>
+                <option value="setStudioMode">Turn studio mode on or off</option>
+              </optgroup>
+              <optgroup label="Stream & recording">
+                <option value="startStream">Start streaming</option>
+                <option value="stopStream">Stop streaming</option>
+                <option value="toggleStream">Start or stop streaming</option>
+                <option value="startRecord">Start recording</option>
+                <option value="stopRecord">Stop recording</option>
+                <option value="toggleRecord">Start or stop recording</option>
+                <option value="pauseRecord">Pause recording</option>
+                <option value="resumeRecord">Resume recording</option>
+              </optgroup>
+              <optgroup label="Sources">
+                <option value="toggleSourceVisible">Show or hide a source (toggle)</option>
+                <option value="setSourceVisible">Set a source visible or hidden</option>
+              </optgroup>
+              <optgroup label="Audio">
+                <option value="toggleInputMute">Toggle mute</option>
+                <option value="setInputMute">Mute or unmute</option>
+                <option value="setInputVolume">Set volume</option>
+              </optgroup>
+              <optgroup label="Media">
+                <option value="restartMedia">Restart media source</option>
+                <option value="playPauseMedia">Play or pause media source</option>
+                <option value="stopMedia">Stop media source</option>
+              </optgroup>
+            </select>
+          </Field>
+
+          {needsScene && (
+            <Field label="Scene" hint={needsSource ? 'Leave empty to use the scene that is live right now.' : undefined}>
+              <input
+                list="obs-scenes"
+                value={cfg.sceneName ?? ''}
+                placeholder="Scene name"
+                onChange={(e) => set({ sceneName: e.target.value })}
+              />
+            </Field>
+          )}
+
+          {needsSource && (
+            <Field label="Source">
+              <input
+                list="obs-sources"
+                value={cfg.sourceName ?? ''}
+                placeholder="Source name"
+                onChange={(e) => set({ sourceName: e.target.value })}
+              />
+              <datalist id="obs-sources">
+                {(sceneSources.length ? sceneSources : Object.values(obs.sceneItems).flat()).map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+            </Field>
+          )}
+
+          {cfg.command === 'setSourceVisible' && (
+            <Toggle checked={cfg.visible ?? true} onChange={(v) => set({ visible: v })} label="Make the source visible" />
+          )}
+
+          {needsInput && (
+            <Field label="Audio or media source">
+              <input
+                list="obs-inputs"
+                value={cfg.inputName ?? ''}
+                placeholder="For example: Mic/Aux"
+                onChange={(e) => set({ inputName: e.target.value })}
+              />
+            </Field>
+          )}
+
+          {cfg.command === 'setInputMute' && (
+            <Toggle checked={cfg.muted ?? true} onChange={(v) => set({ muted: v })} label="Mute (off = unmute)" />
+          )}
+
+          {cfg.command === 'setInputVolume' && (
+            <Field label={`Volume — ${cfg.volumeDb ?? 0} dB`}>
+              <input
+                type="range"
+                min={-60}
+                max={26}
+                step={1}
+                value={cfg.volumeDb ?? 0}
+                onChange={(e) => set({ volumeDb: Number(e.target.value) })}
+              />
+            </Field>
+          )}
+
+          {cfg.command === 'setStudioMode' && (
+            <Toggle checked={cfg.enabled ?? true} onChange={(v) => set({ enabled: v })} label="Turn studio mode on" />
+          )}
+
+          {cfg.command === 'triggerTransition' && (
+            <Field label="Transition" hint="Leave empty to use the transition OBS already has selected.">
+              <input
+                list="obs-transitions"
+                value={cfg.transitionName ?? ''}
+                onChange={(e) => set({ transitionName: e.target.value })}
+              />
+              <datalist id="obs-transitions">
+                {obs.transitions.map((t) => (
+                  <option key={t} value={t} />
+                ))}
+              </datalist>
+            </Field>
+          )}
+
+          <datalist id="obs-scenes">
+            {obs.scenes.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+          <datalist id="obs-inputs">
+            {obs.inputs.map((i) => (
+              <option key={i.name} value={i.name} />
+            ))}
+          </datalist>
+        </>
+      );
+    }
+
+    case 'hotkey': {
+      const cfg = action.config as ActionConfigMap['hotkey'];
+      return (
+        <>
+          <Field label="Keys to press" hint="Sent to whichever window is in front when the button runs.">
+            <HotkeyInput value={cfg.combo} onChange={(combo) => set({ combo })} />
+          </Field>
+          <div className="row">
+            <Field label="Repeat">
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={cfg.repeat}
+                onChange={(e) => set({ repeat: Math.min(50, Math.max(1, Number(e.target.value) || 1)) })}
+              />
+            </Field>
+          </div>
+          <Toggle
+            checked={cfg.blurFirst}
+            onChange={(v) => set({ blurFirst: v })}
+            label="Give focus back to the previous window first"
+            hint="Keep this on, otherwise the keys land in TropDeck itself."
+          />
+        </>
+      );
+    }
+
+    case 'launch': {
+      const cfg = action.config as ActionConfigMap['launch'];
+      return (
+        <>
+          <Field label="Program, file or folder">
+            <div className="row row--tight">
+              <input value={cfg.target} placeholder="C:\\Games\\game.exe" onChange={(e) => set({ target: e.target.value })} />
+              <Btn
+                onClick={async () => {
+                  const file = await window.tropdeck.dialog.pickFile();
+                  if (file) set({ target: file });
+                }}
+              >
+                Browse…
+              </Btn>
+              <Btn
+                onClick={async () => {
+                  const folder = await window.tropdeck.dialog.pickFolder();
+                  if (folder) set({ target: folder });
+                }}
+              >
+                Folder…
+              </Btn>
+            </div>
+          </Field>
+          <Field label="Arguments" hint="Optional. Quoted groups stay together.">
+            <input value={cfg.args} onChange={(e) => set({ args: e.target.value })} />
+          </Field>
+          <Field label="How to open it">
+            <select value={cfg.kind} onChange={(e) => set({ kind: e.target.value })}>
+              <option value="auto">Decide automatically</option>
+              <option value="shell">Open with the default program</option>
+              <option value="process">Start it as a program</option>
+            </select>
+          </Field>
+        </>
+      );
+    }
+
+    case 'url': {
+      const cfg = action.config as ActionConfigMap['url'];
+      const valid = /^(https?|mailto|obs|steam|discord|spotify|ms-settings):/i.test(cfg.url.trim());
+      return (
+        <Field
+          label="Address"
+          hint={valid ? 'Opens in your default browser.' : 'Use a full address, for example https://twitch.tv/yourname'}
+        >
+          <input value={cfg.url} onChange={(e) => set({ url: e.target.value })} className={valid ? '' : 'is-invalid'} />
+        </Field>
+      );
+    }
+
+    case 'clipboard': {
+      const cfg = action.config as ActionConfigMap['clipboard'];
+      return (
+        <>
+          <Field label="What to do">
+            <select value={cfg.mode} onChange={(e) => set({ mode: e.target.value })}>
+              <option value="copy">Copy text to the clipboard</option>
+              <option value="paste">Copy, then paste it</option>
+              <option value="type">Type the text out</option>
+              <option value="clear">Clear the clipboard</option>
+            </select>
+          </Field>
+          {cfg.mode !== 'clear' && (
+            <Field label="Text">
+              <textarea rows={3} value={cfg.text} onChange={(e) => set({ text: e.target.value })} />
+            </Field>
+          )}
+          {(cfg.mode === 'paste' || cfg.mode === 'type') && (
+            <Toggle
+              checked={cfg.blurFirst}
+              onChange={(v) => set({ blurFirst: v })}
+              label="Give focus back to the previous window first"
+            />
+          )}
+        </>
+      );
+    }
+
+    case 'delay': {
+      const cfg = action.config as ActionConfigMap['delay'];
+      return (
+        <div className="row">
+          <Field label="Wait (ms)">
+            <input type="number" min={0} max={MAX_DELAY_MS} value={cfg.ms} onChange={(e) => set({ ms: clampMs(e.target.value) })} />
+          </Field>
+          <Field label="Wait (seconds)">
+            <input
+              type="number"
+              min={0}
+              step={0.1}
+              value={Math.round(cfg.ms / 100) / 10}
+              onChange={(e) => set({ ms: clampMs(String(Number(e.target.value) * 1000)) })}
+            />
+          </Field>
+        </div>
+      );
+    }
+
+    case 'navigate': {
+      const cfg = action.config as ActionConfigMap['navigate'];
+      return (
+        <>
+          <Field label="Where to go">
+            <select value={cfg.target} onChange={(e) => set({ target: e.target.value })}>
+              <option value="page">A specific page</option>
+              <option value="next">Next page</option>
+              <option value="prev">Previous page</option>
+              <option value="home">First page</option>
+              <option value="back">Back</option>
+            </select>
+          </Field>
+          {cfg.target === 'page' && (
+            <Field label="Page">
+              <select value={cfg.pageId ?? ''} onChange={(e) => set({ pageId: e.target.value || undefined })}>
+                <option value="">— pick a page —</option>
+                {pages.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+        </>
+      );
+    }
+
+    default:
+      return <p className="muted">This action type is not supported in this version.</p>;
+  }
+}

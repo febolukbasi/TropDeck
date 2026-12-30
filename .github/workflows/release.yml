@@ -1,0 +1,69 @@
+# Builds TropDeck and publishes a GitHub Release whenever the version in package.json changes.
+# The app's "Check for updates" button reads these releases.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ['package.json']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      exists: ${{ steps.v.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "v$v is already released, nothing to do."
+          fi
+
+  windows:
+    needs: version
+    if: needs.version.outputs.exists != 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - name: Build and publish the installer + portable app
+        run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+  case-files:
+    needs: [version, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenSCAD
+        run: sudo apt-get update && sudo apt-get install -y openscad
+      - name: Export the case STLs
+        working-directory: hardware/case
+        run: |
+          for part in layout base lid cap; do
+            openscad -D "part=\"$part\"" -o "TropDeck_case_$part.stl" TropDeck_case.scad
+          done
+      - name: Attach the STLs and the Pico code to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "v${{ needs.version.outputs.version }}" \
+            hardware/case/*.stl hardware/case/TropDeck_case.scad firmware/code.py \
+            --repo "$GITHUB_REPOSITORY" --clobber

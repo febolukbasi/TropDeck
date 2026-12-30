@@ -1,0 +1,155 @@
+import React, { useState } from 'react';
+import { Profile } from '@shared/types';
+import { ACTION_LABELS } from '@shared/defaults';
+import { useApp } from '../state/store';
+import { Btn, Field, Modal } from './ui';
+
+export default function ProfilesModal({ onClose }: { onClose: () => void }) {
+  const { data, dispatch, profile, toast } = useApp();
+  const [newName, setNewName] = useState('');
+  const [pending, setPending] = useState<{ profile: Profile; risk: { type: string; count: number }[] } | null>(null);
+
+  const importProfile = async () => {
+    const result = await window.tropdeck.data.importProfile();
+    if (!result.ok) {
+      if (result.error !== 'Import cancelled.') toast('error', 'Import failed', result.error);
+      return;
+    }
+    const payload = result.data!;
+    if (data.settings.general.confirmDangerousActions) setPending(payload);
+    else {
+      dispatch({ kind: 'importProfile', profile: payload.profile });
+      toast('success', `Imported "${payload.profile.name}"`);
+    }
+  };
+
+  if (pending) {
+    return (
+      <Modal
+        title="Review this profile before adding it"
+        subtitle="Imported profiles can launch programs and press keys. Check what is inside."
+        onClose={() => setPending(null)}
+        footer={
+          <>
+            <Btn onClick={() => setPending(null)}>Cancel</Btn>
+            <span className="spacer" />
+            <Btn
+              variant="primary"
+              onClick={() => {
+                dispatch({ kind: 'importProfile', profile: pending.profile });
+                toast('success', `Imported "${pending.profile.name}"`);
+                setPending(null);
+              }}
+            >
+              Add this profile
+            </Btn>
+          </>
+        }
+      >
+        <p>
+          <strong>{pending.profile.name}</strong> — {pending.profile.pages.length} page(s)
+        </p>
+        <ul className="risklist">
+          {pending.risk.length === 0 && <li className="muted">No actions inside this profile.</li>}
+          {pending.risk.map((r) => (
+            <li key={r.type} className={r.type === 'launch' || r.type === 'hotkey' ? 'is-warn' : ''}>
+              <span>{ACTION_LABELS[r.type as keyof typeof ACTION_LABELS] ?? r.type}</span>
+              <span className="muted">{r.count}×</span>
+            </li>
+          ))}
+        </ul>
+        <p className="muted">Nothing runs until you press a button yourself.</p>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal
+      title="Profiles and pages"
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <Btn onClick={() => void importProfile()}>Import profile…</Btn>
+          <Btn
+            onClick={async () => {
+              const result = await window.tropdeck.data.exportProfile(profile);
+              if (result.ok) toast('success', `Exported "${profile.name}"`, result.data);
+              else if (result.error !== 'Export cancelled.') toast('error', 'Export failed', result.error);
+            }}
+          >
+            Export "{profile.name}"
+          </Btn>
+          <span className="spacer" />
+          <Btn variant="primary" onClick={onClose}>
+            Done
+          </Btn>
+        </>
+      }
+    >
+      <Field label="Create a profile">
+        <div className="row row--tight">
+          <input
+            value={newName}
+            placeholder="For example: Gaming"
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && newName.trim()) {
+                dispatch({ kind: 'addProfile', name: newName });
+                setNewName('');
+              }
+            }}
+          />
+          <Btn
+            variant="primary"
+            disabled={!newName.trim()}
+            onClick={() => {
+              dispatch({ kind: 'addProfile', name: newName });
+              setNewName('');
+              toast('success', 'Profile created');
+            }}
+          >
+            Create
+          </Btn>
+        </div>
+      </Field>
+
+      <ul className="profilelist">
+        {data.profiles.map((p) => (
+          <li key={p.id} className={p.id === profile.id ? 'is-active' : ''}>
+            <input
+              value={p.name}
+              onChange={(e) => dispatch({ kind: 'renameProfile', profileId: p.id, name: e.target.value })}
+              aria-label={`Name of profile ${p.name}`}
+            />
+            <span className="muted">{p.pages.length} page(s)</span>
+            <div className="row row--tight">
+              <Btn onClick={() => dispatch({ kind: 'selectProfile', profileId: p.id })} disabled={p.id === profile.id}>
+                Use
+              </Btn>
+              <Btn onClick={() => dispatch({ kind: 'duplicateProfile', profileId: p.id })}>Duplicate</Btn>
+              <Btn
+                variant="danger"
+                disabled={data.profiles.length <= 1}
+                onClick={async () => {
+                  const okToDelete = await window.tropdeck.dialog.confirm({
+                    title: 'Delete profile',
+                    message: `Delete "${p.name}"?`,
+                    detail: 'Every page and button inside it is removed.',
+                    danger: true
+                  });
+                  if (okToDelete) {
+                    dispatch({ kind: 'deleteProfile', profileId: p.id });
+                    toast('info', `Deleted "${p.name}"`);
+                  }
+                }}
+              >
+                Delete
+              </Btn>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}
