@@ -8,6 +8,7 @@ import { audioEngine } from '../audio/AudioEngine';
 import { Btn, Field, Toggle } from './ui';
 import HotkeyInput from './HotkeyInput';
 import { useBrowsers, withSaved } from '../hooks/useBrowsers';
+import { APPS_FOLDER, appIdOf } from '@shared/apps';
 
 const ORDER: ActionType[] = ['sound', 'obs', 'media', 'counter', 'system', 'hotkey', 'launch', 'url', 'clipboard', 'delay', 'navigate'];
 
@@ -424,15 +425,25 @@ function ActionConfigForm({
 
     case 'launch': {
       const cfg = action.config as ActionConfigMap['launch'];
+      const isApp = appIdOf(cfg.target) !== null;
       return (
         <>
-          <Field label="Program, file or folder">
+          <Field
+            label="Program, file or folder"
+            hint="Microsoft Store apps (like Claude, WhatsApp or Spotify from the Store) have no .exe to browse to: use “Pick an app”."
+          >
             <div className="row row--tight">
-              <input value={cfg.target} placeholder="C:\\Games\\game.exe" onChange={(e) => set({ target: e.target.value })} />
+              <input
+                value={isApp && cfg.appName ? `${cfg.appName} (Start menu app)` : cfg.target}
+                placeholder="C:\\Games\\game.exe"
+                readOnly={isApp && Boolean(cfg.appName)}
+                onChange={(e) => set({ target: e.target.value, appName: '' })}
+              />
+              <AppPickerButton onPick={(app) => set({ target: `${APPS_FOLDER}${app.appId}`, appName: app.name, args: '', kind: 'auto' })} />
               <Btn
                 onClick={async () => {
                   const file = await window.tropdeck.dialog.pickFile();
-                  if (file) set({ target: file });
+                  if (file) set({ target: file, appName: '' });
                 }}
               >
                 Browse…
@@ -440,13 +451,15 @@ function ActionConfigForm({
               <Btn
                 onClick={async () => {
                   const folder = await window.tropdeck.dialog.pickFolder();
-                  if (folder) set({ target: folder });
+                  if (folder) set({ target: folder, appName: '' });
                 }}
               >
                 Folder…
               </Btn>
             </div>
           </Field>
+          {isApp ? null : (
+          <>
           <Field label="Arguments" hint="Optional. Quoted groups stay together.">
             <input value={cfg.args} onChange={(e) => set({ args: e.target.value })} />
           </Field>
@@ -457,6 +470,8 @@ function ActionConfigForm({
               <option value="process">Start it as a program</option>
             </select>
           </Field>
+          </>
+          )}
         </>
       );
     }
@@ -678,5 +693,76 @@ function ButtonBrowserPicker({ value, onChange }: { value: string; onChange: (v:
         ))}
       </select>
     </Field>
+  );
+}
+
+type StartApp = { name: string; appId: string };
+let appsCache: StartApp[] | null = null;
+
+/** "Pick an app…": every Start-menu app, Microsoft Store apps included, with a search box. */
+function AppPickerButton({ onPick }: { onPick: (app: StartApp) => void }) {
+  const [open, setOpen] = useState(false);
+  const [apps, setApps] = useState<StartApp[] | null>(appsCache);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+
+  const load = async () => {
+    setOpen(true);
+    if (appsCache) return;
+    const res = await window.tropdeck.system.apps();
+    if (res.ok) {
+      appsCache = res.apps;
+      setApps(res.apps);
+    } else {
+      setError(res.error || 'Could not read the Start menu.');
+      setApps([]);
+    }
+  };
+
+  const q = query.trim().toLowerCase();
+  const shown = (apps ?? []).filter((a) => !q || a.name.toLowerCase().includes(q)).slice(0, 200);
+
+  return (
+    <>
+      <Btn onClick={() => (open ? setOpen(false) : void load())}>Pick an app…</Btn>
+      {open && (
+        <div className="apppicker" role="dialog" aria-label="Pick an app">
+          <input
+            autoFocus
+            placeholder="Search apps, e.g. Claude"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation();
+                setOpen(false);
+              }
+              if (e.key === 'Enter' && shown[0]) {
+                onPick(shown[0]);
+                setOpen(false);
+              }
+            }}
+          />
+          {apps === null && <p className="muted">Reading your Start menu…</p>}
+          {error && <p className="muted">{error}</p>}
+          {apps !== null && !error && shown.length === 0 && <p className="muted">No app matches “{query}”.</p>}
+          <ul>
+            {shown.map((a) => (
+              <li key={a.appId}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPick(a);
+                    setOpen(false);
+                  }}
+                >
+                  {a.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
   );
 }

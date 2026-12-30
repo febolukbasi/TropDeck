@@ -65,8 +65,9 @@ const api = {
     media: (command: MediaCommand, steps = 1): Promise<Result> => ipcRenderer.invoke('sys:media', { command, steps }),
     command: (command: SystemCommand): Promise<Result> => ipcRenderer.invoke('sys:command', command),
     writeText: (path: string, text: string): Promise<Result> => ipcRenderer.invoke('sys:writeText', { path, text }),
-    launch: (target: string, args: string, kind: string): Promise<Result> =>
-      ipcRenderer.invoke('sys:launch', { target, args, kind }),
+    launch: (target: string, args: string, kind: string, appName = ''): Promise<Result> =>
+      ipcRenderer.invoke('sys:launch', { target, args, kind, appName }),
+    apps: (): Promise<{ ok: boolean; apps: { name: string; appId: string }[]; error?: string }> => ipcRenderer.invoke('sys:apps'),
     fileExists: (path: string): Promise<boolean> => ipcRenderer.invoke('sys:fileExists', path),
     mediaUrl: (path: string): string =>
       `tropdeck://media/${encodeURIComponent(path)}`,

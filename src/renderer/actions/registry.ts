@@ -1,3 +1,4 @@
+import { appIdOf } from '@shared/apps';
 import { ActionConfigMap, ActionType, AppSettings, DeckAction, SoundEntry } from '@shared/types';
 import { ACTION_LABELS } from '@shared/defaults';
 import { audioEngine } from '../audio/AudioEngine';
@@ -126,12 +127,13 @@ register<'launch'>({
   label: ACTION_LABELS.launch,
   describe: (action) => {
     const cfg = action.config as ActionConfigMap['launch'];
+    if (cfg.appName && appIdOf(cfg.target)) return `Open ${cfg.appName}`;
     const name = cfg.target ? cfg.target.split(/[\\/]/).pop() : null;
     return name ? `Open ${name}` : 'Open a program (nothing selected yet)';
   },
   run: async (action) => {
     const cfg = action.config as ActionConfigMap['launch'];
-    unwrap(await window.tropdeck.system.launch(cfg.target, cfg.args, cfg.kind));
+    unwrap(await window.tropdeck.system.launch(cfg.target, cfg.args, cfg.kind, cfg.appName ?? ''));
   }
 });
 

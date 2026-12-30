@@ -18,6 +18,7 @@ import {
   copyText,
   launchTarget,
   listBrowsers,
+  listStartApps,
   openUrl,
   runSystemCommand,
   writeTextFile,
@@ -293,6 +294,15 @@ export function registerIpc(getWindow: () => BrowserWindow | null, setTrayProfil
 
   ipcMain.handle('sys:browsers', () => listBrowsers());
 
+  ipcMain.handle('sys:apps', async () => {
+    try {
+      return { ok: true, apps: await listStartApps() };
+    } catch (err) {
+      logger.warn('apps', (err as Error).message);
+      return { ok: false, apps: [], error: (err as Error).message };
+    }
+  });
+
   ipcMain.handle('sys:command', async (_e, command) => {
     try {
       await runSystemCommand(command);
@@ -333,9 +343,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, setTrayProfil
     }
   });
 
-  ipcMain.handle('sys:launch', async (_e, { target, args, kind }) => {
+  ipcMain.handle('sys:launch', async (_e, { target, args, kind, appName }) => {
     try {
-      await launchTarget(String(target ?? ''), String(args ?? ''), kind);
+      await launchTarget(String(target ?? ''), String(args ?? ''), kind, String(appName ?? ''));
       return ok();
     } catch (err) {
       logger.error('launch', err);

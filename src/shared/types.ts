@@ -81,9 +81,11 @@ export interface ActionConfigMap {
     blurFirst: boolean;
   };
   launch: {
-    target: string; // file, folder or executable
+    target: string; // file, folder, executable, or shell:AppsFolder\<AppID> for a Start-menu / Store app
     args: string;
     kind: 'auto' | 'shell' | 'process';
+    /** Display name of a Start-menu app picked from the list ('' for files and programs). */
+    appName: string;
   };
   url: {
     url: string;

@@ -7,6 +7,7 @@ import type { MediaCommand, SystemCommand } from '../shared/types';
 import { writeFile } from 'node:fs/promises';
 import { textFilePath } from '../shared/validate';
 import { mediaPresses, mediaScript } from '../shared/media';
+import { APPS_FOLDER, appIdOf, processGuess } from '../shared/apps';
 import { MAC_KEY_CODES, comboToSendKeys, escapeSendKeys, parseCombo, splitArgs } from '../shared/keys';
 import { logger } from './logger';
 
@@ -270,13 +271,26 @@ export async function openUrl(url: string, browserPath = ''): Promise<void> {
 export async function launchTarget(
   target: string,
   args: string,
-  kind: 'auto' | 'shell' | 'process'
+  kind: 'auto' | 'shell' | 'process',
+  appName = ''
 ): Promise<void> {
   const path = (target ?? '').trim();
   if (!path) throw new Error('This action has no file or program selected.');
 
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(path) || path.startsWith('mailto:')) {
     await openUrl(path);
+    return;
+  }
+
+  // Start-menu and Microsoft Store apps: shell:AppsFolder\<AppID>, started through Explorer.
+  if (path.toLowerCase().startsWith(APPS_FOLDER.toLowerCase())) {
+    const id = appIdOf(path);
+    if (!id) throw new Error('This app link looks damaged. Pick the app from the list again.');
+    if (process.platform !== 'win32') throw new Error('Start-menu apps can only be opened on Windows.');
+    const child = spawn('explorer.exe', [`${APPS_FOLDER}${id}`], { detached: true, stdio: 'ignore', windowsHide: false });
+    child.on('error', (err) => logger.error('launch', `${id}: ${err.message}`));
+    child.unref();
+    if (appName) bringToFront(processGuess(appName), 1500);
     return;
   }
 
@@ -374,4 +388,36 @@ export async function writeTextFile(path: string, text: string): Promise<void> {
   const safe = textFilePath(path);
   if (!safe) throw new Error('Counters can only write to a .txt file. Pick the file again.');
   await writeFile(safe, String(text ?? '').slice(0, 2000), 'utf8');
+}
+
+// ---- Start-menu apps (incl. Microsoft Store) ------------------------------------------
+export interface StartApp {
+  name: string;
+  appId: string;
+}
+
+const APPS_SCRIPT = String.raw`
+$apps = $null
+if (Get-Command Get-StartApps -ErrorAction SilentlyContinue) {
+  $apps = Get-StartApps | ForEach-Object { [pscustomobject]@{ name = $_.Name; appId = $_.AppID } }
+} else {
+  $folder = (New-Object -ComObject Shell.Application).NameSpace('shell:::{4234d49b-0245-4df3-b780-3893943456e1}')
+  $apps = $folder.Items() | ForEach-Object { [pscustomobject]@{ name = $_.Name; appId = $_.Path } }
+}
+@($apps | Where-Object { $_.name -and $_.appId } | Sort-Object name -Unique) | ConvertTo-Json -Compress
+`;
+
+let appsCache: { at: number; list: StartApp[] } | null = null;
+
+/** Every app in the Start menu, Microsoft Store apps included (Windows only). */
+export async function listStartApps(): Promise<StartApp[]> {
+  if (process.platform !== 'win32') return [];
+  if (appsCache && Date.now() - appsCache.at < 60_000) return appsCache.list;
+  const out = (await runOut('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', APPS_SCRIPT])).trim();
+  const parsed = out ? JSON.parse(out) : [];
+  const list = (Array.isArray(parsed) ? parsed : [parsed])
+    .filter((a) => a && typeof a.name === 'string' && typeof a.appId === 'string' && appIdOf(APPS_FOLDER + a.appId))
+    .map((a) => ({ name: String(a.name), appId: String(a.appId) }));
+  appsCache = { at: Date.now(), list };
+  return list;
 }

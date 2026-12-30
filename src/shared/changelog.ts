@@ -1,6 +1,13 @@
 /** Shown once in the "What's new" note after TropDeck updates to that version. Newest first. */
 export const CHANGELOG: { version: string; notes: string[] }[] = [
   {
+    version: '1.4.0',
+    notes: [
+      'Launch app or file → “Pick an app…”: search every app in your Start menu, including Microsoft Store apps like Claude, WhatsApp or Spotify (Store version), which have no .exe to browse to.',
+      'Picked apps are shown by their name, and TropDeck tries to bring them to the front after opening.'
+    ]
+  },
+  {
     version: '1.3.1',
     notes: [
       'Fixed the new "PC & Windows" and "Counter" steps not running ("this action type is not supported").',

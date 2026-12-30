@@ -33,7 +33,7 @@ export const ACTION_DEFAULT_CONFIG: { [K in ActionType]: ActionConfigMap[K] } = 
     volumeDb: 0
   },
   hotkey: { combo: 'Ctrl+Shift+M', repeat: 1, blurFirst: true },
-  launch: { target: '', args: '', kind: 'auto' },
+  launch: { target: '', args: '', kind: 'auto', appName: '' },
   url: { url: 'https://', browser: '' },
   clipboard: { mode: 'copy', text: '', blurFirst: true },
   delay: { ms: 500 },

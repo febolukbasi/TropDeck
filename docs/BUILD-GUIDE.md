@@ -108,7 +108,7 @@ The status pill turns green. The starter buttons (Live, Starting soon, BRB, Mic,
 | **Media & volume** | Play/pause, next/previous track, volume up/down (you pick the step size), mute: works with Spotify, YouTube and most players |
 | **Play sound** | Soundboard: airhorn, applause, your own clips |
 | **Keyboard shortcut** | Any key combo, for example Discord mute or a game key |
-| **Launch app or file** | Open a program, folder or file. If it's already open, it comes to the front |
+| **Launch app or file** | Open a program, folder or file. **Pick an app…** lists everything in your Start menu, including Microsoft Store apps (like Claude or WhatsApp) that have no .exe to browse to. If it's already open, it comes to the front |
 | **Open URL** | Open a website in your default browser or a browser you pick (Settings → General → *Open websites with*, or per button) |
 | **Text & clipboard** | Type or paste a saved text, like your socials or a !command |
 | **Go to page** | Switch the deck to another page, for example a sound-effects page |

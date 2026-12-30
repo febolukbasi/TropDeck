@@ -62,7 +62,13 @@ jobs:
           node --input-type=module -e "import { mediaScript } from './tests/.build/bundle.mjs'; process.stdout.write(mediaScript('mute'))" | Set-Content -Encoding utf8 media.ps1
           Test-Script media.ps1 @() | Out-Null
           Test-Script media.ps1 @() | Out-Null
-          Remove-Item front.ps1, browsers.ps1, media.ps1
+          node scripts/extract-ps.mjs APPS_SCRIPT | Set-Content -Encoding utf8 apps.ps1
+          $apps = Test-Script apps.ps1 @()
+          $list = @($apps | ConvertFrom-Json)
+          "Start-menu apps found: $($list.Count)"
+          if ($list.Count -lt 1) { throw 'No Start-menu apps found' }
+          $list | Select-Object -First 5 | ForEach-Object { "  $($_.name) -> $($_.appId)" }
+          Remove-Item front.ps1, browsers.ps1, media.ps1, apps.ps1
       - name: Build and publish the installer + portable app
         run: npm run release
         env:
