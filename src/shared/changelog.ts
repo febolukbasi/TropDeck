@@ -1,6 +1,13 @@
 /** Shown once in the "What's new" note after TropDeck updates to that version. Newest first. */
 export const CHANGELOG: { version: string; notes: string[] }[] = [
   {
+    version: '1.4.1',
+    notes: [
+      'Fixed the app saying "connected" after you unplugged the pad. It now notices right away and reconnects by itself when you plug it back in.',
+      '"Connected" now only shows once the pad has actually answered.'
+    ]
+  },
+  {
     version: '1.4.0',
     notes: [
       'Launch app or file → “Pick an app…”: search every app in your Start menu, including Microsoft Store apps like Claude, WhatsApp or Spotify (Store version), which have no .exe to browse to.',

@@ -201,9 +201,14 @@ export class PadLink {
       this.port = port;
       this.writer = port.writable?.getWriter() ?? null;
       this.lastLeds = '';
-      this.set({ status: 'connected', message: 'Pad connected', held: [] });
+      this.set({ status: 'searching', message: 'Waiting for the pad to answer…', held: [] });
       this.write('PING');
       this.pingTimer = window.setInterval(() => this.write('PING'), 1000);
+      this.clearHelloTimer();
+      this.helloTimer = window.setTimeout(() => {
+        if (this.port === port)
+          void this.drop('The pad did not answer. Check that the TropDeck code is on it; reconnecting…');
+      }, PadLink.HELLO_TIMEOUT_MS);
       void this.readLoop(port);
     } finally {
       this.opening = false;
@@ -240,16 +245,19 @@ export class PadLink {
         }
       }
     } catch {
-      if (this.port === port) await this.drop('Lost the pad. Reconnecting…');
+      /* unplugged or reset: handled below */
     }
+    // The stream can also just end (no error) when the cable comes out: treat that as lost too.
+    if (this.port === port) await this.drop('Lost the pad. Reconnecting…');
   }
 
   private handle(line: string) {
     const msg = parseLine(line);
     if (!msg) return;
     if (msg.kind === 'hello') {
+      this.clearHelloTimer();
       this.lastLeds = ''; // pad just (re)started listening: resend colours
-      this.set({ keys: msg.keys, message: `Pad connected · ${msg.keys} keys · firmware v${msg.fw}` });
+      this.set({ status: 'connected', keys: msg.keys, message: `Pad connected · ${msg.keys} keys · firmware v${msg.fw}` });
       this.emitHello?.();
       return;
     }
@@ -265,7 +273,20 @@ export class PadLink {
 
   private write(line: string) {
     if (!this.writer) return;
-    this.writer.write(this.encoder.encode(`${line}\n`)).catch(() => undefined);
+    const port = this.port;
+    this.writer.write(this.encoder.encode(`${line}\n`)).catch(() => {
+      // A failed write means the pad is gone (unplugged, or replugged as a new port).
+      if (port && this.port === port) void this.drop('Lost the pad. Reconnecting…');
+    });
+  }
+
+  /** The pad answers the first PING with HELLO. No answer means the port is open but nobody is listening. */
+  private helloTimer: number | null = null;
+  static HELLO_TIMEOUT_MS = 4000;
+
+  private clearHelloTimer() {
+    if (this.helloTimer) window.clearTimeout(this.helloTimer);
+    this.helloTimer = null;
   }
 
   /** Sets every key's colour. Skips the write when nothing changed. */
@@ -283,6 +304,7 @@ export class PadLink {
   private async drop(message: string, status: PadState['status'] = 'searching') {
     if (this.pingTimer) window.clearInterval(this.pingTimer);
     this.pingTimer = null;
+    this.clearHelloTimer();
     const port = this.port;
     this.port = null;
     try {
