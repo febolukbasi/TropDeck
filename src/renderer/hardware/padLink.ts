@@ -170,11 +170,34 @@ export class PadLink {
   private scheduleRetry() {
     if (!this.wanted) return;
     if (this.retryTimer) window.clearTimeout(this.retryTimer);
-    this.retryTimer = window.setTimeout(() => void this.connect(), 2500);
+    this.retryTimer = window.setTimeout(() => void this.connect(), PadLink.RETRY_MS);
   }
 
   /** True while a port.open() is in flight, so two attempts never race for the same port. */
   private opening = false;
+
+  static RETRY_MS = 2500;
+  static PING_MS = 1000;
+
+  /**
+   * On Windows, unplugging often does not end the stream or fail writes: the app keeps a dead port,
+   * and after replugging the pad is a new port. So every 2 pings, ask whether our port is still listed.
+   * Only used once the list has shown our port at least once, so it can never cause a reconnect loop.
+   */
+  private listedOnce = false;
+  private missing = 0;
+
+  private async checkStillListed(port: SerialPortLike) {
+    const serial = serialApi();
+    const list = serial ? await serial.getPorts().catch(() => null) : null;
+    if (!list || this.port !== port) return;
+    if (list.includes(port)) {
+      this.listedOnce = true;
+      this.missing = 0;
+    } else if (this.listedOnce && ++this.missing >= 2) {
+      void this.drop('Lost the pad. Reconnecting…');
+    }
+  }
 
   private async open(port: SerialPortLike) {
     if (this.opening || this.port) return;
@@ -205,7 +228,13 @@ export class PadLink {
       // for it after a quick reconnect hangs. Unplugging is noticed by the read loop and failed writes.
       this.set({ status: 'connected', message: 'Pad connected', held: [] });
       this.write('PING');
-      this.pingTimer = window.setInterval(() => this.write('PING'), 1000);
+      this.listedOnce = false;
+      this.missing = 0;
+      let tick = 0;
+      this.pingTimer = window.setInterval(() => {
+        this.write('PING');
+        if (++tick % 2 === 0) void this.checkStillListed(port);
+      }, PadLink.PING_MS);
       void this.readLoop(port);
     } finally {
       this.opening = false;

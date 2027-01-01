@@ -1,6 +1,12 @@
 /** Shown once in the "What's new" note after TropDeck updates to that version. Newest first. */
 export const CHANGELOG: { version: string; notes: string[] }[] = [
   {
+    version: '1.4.4-beta.1',
+    notes: [
+      'Test version: after unplugging and replugging the pad, TropDeck now switches to the new connection by itself (within a few seconds), instead of saying "connected" while the pad shows its gradient.'
+    ]
+  },
+  {
     version: '1.4.2',
     notes: [
       'Fixed 1.4.1 getting stuck on "The pad did not answer" and never connecting. Sorry about that!',

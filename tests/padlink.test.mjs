@@ -111,3 +111,54 @@ test('a failed send (pad unplugged or replugged) drops the connection', async ()
   assert.match(get().message, /Lost the pad/);
   link.stop();
 });
+
+test('Windows-style unplug: old port goes silent (no error), replug is a new port -> reconnects to it', async () => {
+  PadLink.PING_MS = 20;
+  PadLink.RETRY_MS = 30;
+  const first = fakePort({ firmware: { appTimeout: 100 } });
+  let listed = [first];
+  navigator.serial.getPorts = async () => listed;
+  const link = new PadLink();
+  let state;
+  link.subscribe((s) => (state = s));
+  await link.start();
+  await wait(100); // a few pings: the list has shown our port
+  assert.equal(state.status, 'connected');
+  const messages = [];
+  link.subscribe((s) => messages.push(s.message));
+  listed = []; // unplugged: Windows drops it from the list, but the old port just hangs
+  await wait(150);
+  assert.equal(state.status, 'searching');
+  assert.ok(messages.some((m) => /Lost the pad/.test(m)), 'it noticed the pad was gone');
+  const second = fakePort({ firmware: { appTimeout: 100 } });
+  listed = [second]; // plugged back in: a brand-new port
+  await wait(150);
+  assert.equal(state.status, 'connected');
+  assert.ok(second.written.some((l) => l.startsWith('PING')), 'the app talks to the new port');
+  assert.match(state.message, /firmware v1/);
+  link.stop();
+});
+
+test('if Windows never lists the pad, the check stays off (no reconnect loop)', async () => {
+  PadLink.PING_MS = 20;
+  const port = fakePort({ firmware: { appTimeout: 100 } });
+  navigator.serial.getPorts = async () => [port];
+  const link = new PadLink();
+  const seen = new Set();
+  let state;
+  link.subscribe((s) => {
+    state = s;
+    seen.add(s.status);
+  });
+  await link.start(); // found once via the list...
+  await wait(20);
+  navigator.serial.getPorts = async () => []; // ...but after that the list is always empty
+  seen.clear();
+  await wait(200);
+  // The list showed our port only at connect time, not during a check, so the check never armed.
+  assert.equal(state.status, 'connected');
+  assert.ok(!seen.has('searching'));
+  link.stop();
+  PadLink.PING_MS = 1000;
+  PadLink.RETRY_MS = 2500;
+});

@@ -38,8 +38,8 @@ async function check(): Promise<UpdateState> {
   if (state.status === 'checking' || state.status === 'downloading') return state;
   set({ status: 'checking', version });
   try {
-    // Test versions are GitHub pre-releases (e.g. 1.4.4-beta.1) on the 'beta' channel. Normal releases
-    // also publish beta.yml (generateUpdatesFilesForAllChannels), so testers get those too.
+    // Test versions are GitHub pre-releases (e.g. 1.4.4-beta.1) with a beta.yml. On the 'beta' channel
+    // electron-updater picks the newest release and, for a normal release, falls back to its latest.yml.
     const test = store.isLoaded() && store.get().settings.general.testVersions;
     autoUpdater.allowPrerelease = test;
     autoUpdater.channel = test ? 'beta' : 'latest';
