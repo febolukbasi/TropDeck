@@ -11,8 +11,13 @@ Object.defineProperty(globalThis, 'navigator', {
 const { PadLink } = await import('./.build/bundle.mjs');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** A fake pad: push() sends a line to the app, end() acts like pulling the cable out. */
-function fakePort({ writeFails = false } = {}) {
+/**
+ * A fake pad: push() sends a line to the app, end() acts like pulling the cable out.
+ * With firmware, it behaves like code.py: HELLO only after appTimeout ms without a PING.
+ */
+function fakePort({ writeFails = false, firmware = null } = {}) {
+  let lastPing = firmware?.stillConnected ? Date.now() : -1e9;
+  let saidHello = Boolean(firmware?.stillConnected);
   let pending = null;
   const queue = [];
   let ended = false;
@@ -27,7 +32,16 @@ function fakePort({ writeFails = false } = {}) {
       getWriter: () => ({
         write: async (b) => {
           if (writeFails) throw new Error('device lost');
-          port.written.push(new TextDecoder().decode(b));
+          const line = new TextDecoder().decode(b);
+          port.written.push(line);
+          if (firmware && line.startsWith('PING')) {
+            if (Date.now() - lastPing >= firmware.appTimeout) saidHello = false;
+            lastPing = Date.now();
+            if (!saidHello) {
+              saidHello = true;
+              setTimeout(() => port.push('TROPDECK HELLO keys=16 rows=4 cols=4 fw=1'), 1);
+            }
+          }
         },
         releaseLock() {}
       })
@@ -63,14 +77,13 @@ async function connectTo(port) {
   return { link, get: () => state };
 }
 
-test('"connected" only after the pad answers, and pulling the cable out is noticed', async () => {
-  const port = fakePort();
+test('connected as soon as the port is open, and pulling the cable out is noticed', async () => {
+  const port = fakePort({ firmware: { appTimeout: 100 } });
   const { link, get } = await connectTo(port);
-  assert.equal(get().status, 'searching'); // port open, no hello yet
-  assert.ok(port.written.some((l) => l.startsWith('PING')));
-  port.push('TROPDECK HELLO keys=16 rows=4 cols=4 fw=1');
-  await wait(20);
   assert.equal(get().status, 'connected');
+  assert.ok(port.written.some((l) => l.startsWith('PING')));
+  await wait(20);
+  assert.match(get().message, /firmware v1/); // the hello only adds detail
   port.end(); // cable out: the stream just ends, no error
   await wait(30);
   assert.equal(get().status, 'searching');
@@ -78,14 +91,17 @@ test('"connected" only after the pad answers, and pulling the cable out is notic
   link.stop();
 });
 
-test('a pad that never answers is dropped and retried', async () => {
-  PadLink.HELLO_TIMEOUT_MS = 60;
-  const { link, get } = await connectTo(fakePort());
-  await wait(120);
-  assert.equal(get().status, 'searching');
-  assert.match(get().message, /did not answer/);
+test('regression (1.4.1): a Pico that does not say hello again stays connected, no reconnect loop', async () => {
+  // Like the real firmware right after a quick reconnect: it still thinks the app is there, so no HELLO.
+  const port = fakePort({ firmware: { appTimeout: 10_000, stillConnected: true } });
+  const { link, get } = await connectTo(port);
+  const seen = new Set();
+  const unsub = link.subscribe((s) => seen.add(s.status));
+  await wait(300);
+  assert.equal(get().status, 'connected');
+  assert.ok(!seen.has('searching'), 'it dropped the connection although the pad was fine');
+  unsub?.();
   link.stop();
-  PadLink.HELLO_TIMEOUT_MS = 4000;
 });
 
 test('a failed send (pad unplugged or replugged) drops the connection', async () => {

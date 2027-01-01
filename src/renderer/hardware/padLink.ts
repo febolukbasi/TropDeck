@@ -201,14 +201,11 @@ export class PadLink {
       this.port = port;
       this.writer = port.writable?.getWriter() ?? null;
       this.lastLeds = '';
-      this.set({ status: 'searching', message: 'Waiting for the pad to answer…', held: [] });
+      // Open = connected. HELLO is not required: the Pico only says it once per session, so waiting
+      // for it after a quick reconnect hangs. Unplugging is noticed by the read loop and failed writes.
+      this.set({ status: 'connected', message: 'Pad connected', held: [] });
       this.write('PING');
       this.pingTimer = window.setInterval(() => this.write('PING'), 1000);
-      this.clearHelloTimer();
-      this.helloTimer = window.setTimeout(() => {
-        if (this.port === port)
-          void this.drop('The pad did not answer. Check that the TropDeck code is on it; reconnecting…');
-      }, PadLink.HELLO_TIMEOUT_MS);
       void this.readLoop(port);
     } finally {
       this.opening = false;
@@ -255,7 +252,6 @@ export class PadLink {
     const msg = parseLine(line);
     if (!msg) return;
     if (msg.kind === 'hello') {
-      this.clearHelloTimer();
       this.lastLeds = ''; // pad just (re)started listening: resend colours
       this.set({ status: 'connected', keys: msg.keys, message: `Pad connected · ${msg.keys} keys · firmware v${msg.fw}` });
       this.emitHello?.();
@@ -280,15 +276,6 @@ export class PadLink {
     });
   }
 
-  /** The pad answers the first PING with HELLO. No answer means the port is open but nobody is listening. */
-  private helloTimer: number | null = null;
-  static HELLO_TIMEOUT_MS = 4000;
-
-  private clearHelloTimer() {
-    if (this.helloTimer) window.clearTimeout(this.helloTimer);
-    this.helloTimer = null;
-  }
-
   /** Sets every key's colour. Skips the write when nothing changed. */
   setLeds(colors: string[]) {
     const payload = colors.map(toHex).join('');
@@ -304,7 +291,6 @@ export class PadLink {
   private async drop(message: string, status: PadState['status'] = 'searching') {
     if (this.pingTimer) window.clearInterval(this.pingTimer);
     this.pingTimer = null;
-    this.clearHelloTimer();
     const port = this.port;
     this.port = null;
     try {

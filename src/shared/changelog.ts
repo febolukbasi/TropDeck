@@ -1,6 +1,13 @@
 /** Shown once in the "What's new" note after TropDeck updates to that version. Newest first. */
 export const CHANGELOG: { version: string; notes: string[] }[] = [
   {
+    version: '1.4.2',
+    notes: [
+      'Fixed 1.4.1 getting stuck on "The pad did not answer" and never connecting. Sorry about that!',
+      'Unplugging the pad is still noticed right away, and it reconnects by itself when you plug it back in.'
+    ]
+  },
+  {
     version: '1.4.1',
     notes: [
       'Fixed the app saying "connected" after you unplugged the pad. It now notices right away and reconnects by itself when you plug it back in.',
