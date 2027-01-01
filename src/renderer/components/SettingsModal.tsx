@@ -121,6 +121,12 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
             onChange={(v) => patch({ general: { ...settings.general, confirmDangerousActions: v } })}
             label="Ask before running an imported profile for the first time"
           />
+          <Toggle
+            label="Get test versions"
+            hint="Try new fixes before everyone else. Test versions can have bugs; turn this off to go back to normal updates with the next release."
+            checked={settings.general.testVersions}
+            onChange={(testVersions) => patch({ general: { ...settings.general, testVersions } })}
+          />
           <BrowserSetting
             value={settings.general.browser}
             onChange={(browser) => patch({ general: { ...settings.general, browser } })}

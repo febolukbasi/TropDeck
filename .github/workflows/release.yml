@@ -69,6 +69,12 @@ jobs:
           if ($list.Count -lt 1) { throw 'No Start-menu apps found' }
           $list | Select-Object -First 5 | ForEach-Object { "  $($_.name) -> $($_.appId)" }
           Remove-Item front.ps1, browsers.ps1, media.ps1, apps.ps1
+      - name: Test versions (e.g. 1.4.4-beta.1) are published as pre-releases
+        if: contains(needs.version.outputs.version, '-')
+        shell: bash
+        run: |
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.build.publish[0].releaseType='prerelease';fs.writeFileSync('package.json',JSON.stringify(p,null,2))"
+          grep -n '"releaseType"' package.json
       - name: Build and publish the installer + portable app
         run: npm run release
         env:

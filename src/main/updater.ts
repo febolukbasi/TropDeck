@@ -4,6 +4,7 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { logger } from './logger';
+import { store } from './store';
 
 export const RELEASES_URL = 'https://github.com/febolukbasi/TropDeck/releases/latest';
 
@@ -37,6 +38,12 @@ async function check(): Promise<UpdateState> {
   if (state.status === 'checking' || state.status === 'downloading') return state;
   set({ status: 'checking', version });
   try {
+    // Test versions are GitHub pre-releases (e.g. 1.4.4-beta.1) on the 'beta' channel. Normal releases
+    // also publish beta.yml (generateUpdatesFilesForAllChannels), so testers get those too.
+    const test = store.isLoaded() && store.get().settings.general.testVersions;
+    autoUpdater.allowPrerelease = test;
+    autoUpdater.channel = test ? 'beta' : 'latest';
+    autoUpdater.allowDowngrade = false;
     const result = await autoUpdater.checkForUpdates();
     const next = result?.updateInfo?.version;
     if (result && next && result.isUpdateAvailable !== false && next !== version) {

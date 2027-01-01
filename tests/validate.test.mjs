@@ -184,3 +184,10 @@ test('1.1.1 settings: idle dimming and last seen version are kept and clamped', 
   assert.equal(old.settings.hardware.idleDimMinutes, 10);
   assert.equal(old.settings.ui.lastSeenVersion, '');
 });
+
+test('test versions setting: off by default, kept when on', () => {
+  assert.equal(defaultData().settings.general.testVersions, false);
+  const s = sanitizeAppData({ ...defaultData(), settings: { ...defaultData().settings, general: { ...defaultData().settings.general, testVersions: true } } });
+  assert.equal(s.settings.general.testVersions, true);
+  assert.equal(sanitizeAppData({ settings: { general: {} } }).settings.general.testVersions, false);
+});

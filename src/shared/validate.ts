@@ -271,7 +271,8 @@ export function sanitizeSettings(raw: unknown): AppSettings {
         base.general.confirmDangerousActions
       ),
       accent: color(g.accent, base.general.accent),
-      browser: browserValue(g.browser, false)
+      browser: browserValue(g.browser, false),
+      testVersions: bool(g.testVersions, base.general.testVersions)
     },
     obs: {
       host: str(o.host, base.obs.host).slice(0, 200),

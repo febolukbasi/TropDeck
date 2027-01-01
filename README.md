@@ -36,7 +36,8 @@ Every step, plus all the fixes, is in the **[build guide](docs/BUILD-GUIDE.md)**
 
 The installed app checks this repo's Releases. Look under **Settings → General → Check for updates**,
 or click the **Update** pill in the top bar when one shows up. To release a new version, bump
-`version` in `package.json` and push to `main`: GitHub Actions builds the installer and the
+`version` in `package.json` and push to `main` (a version with a `-`, like `1.4.4-beta.1`, becomes a
+test version / pre-release): GitHub Actions builds the installer and the
 case files and publishes the release ([`.github/workflows/release.yml`](.github/workflows/release.yml)).
 
 ---

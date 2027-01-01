@@ -204,6 +204,8 @@ export interface AppSettings {
     accent: string;
     /** Browser for "Open URL" buttons: '' = the Windows default, otherwise an installed browser's .exe. */
     browser: string;
+    /** Also get test versions (pre-releases) through the update button. */
+    testVersions: boolean;
   };
   obs: ObsSettings;
   audio: {

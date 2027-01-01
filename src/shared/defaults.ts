@@ -133,7 +133,8 @@ export function defaultSettings(): AppSettings {
       confirmDeleteButton: true,
       confirmDangerousActions: true,
       accent: '#86cf6e',
-      browser: ''
+      browser: '',
+      testVersions: false
     },
     obs: {
       host: '127.0.0.1',

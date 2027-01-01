@@ -1,7 +1,7 @@
 {
   "name": "tropdeck",
   "productName": "TropDeck",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "TropDeck - the app for a DIY Stream Deck (Raspberry Pi Pico + RGB Keypad). Part of the TropVerse.",
   "author": {
     "name": "TropVerse"
@@ -100,7 +100,8 @@
         "repo": "TropDeck",
         "releaseType": "release"
       }
-    ]
+    ],
+    "generateUpdatesFilesForAllChannels": true
   },
   "repository": {
     "type": "git",
