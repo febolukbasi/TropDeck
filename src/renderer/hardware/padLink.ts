@@ -83,8 +83,11 @@ export class PadLink {
 
   constructor() {
     const serial = serialApi();
-    serial?.addEventListener('connect', () => {
-      if (this.wanted && !this.port) void this.connect();
+    serial?.addEventListener('connect', (e) => {
+      if (!this.wanted) return;
+      // A pad plugged in while we hold another port: ours is a dead leftover (one pad per PC).
+      if (this.port && (e as Event).target !== (this.port as unknown)) void this.drop('Pad plugged in again. Reconnecting…');
+      else if (!this.port) void this.connect();
     });
     serial?.addEventListener('disconnect', () => {
       if (this.port) void this.drop('Pad unplugged. Plug it back in and it reconnects by itself.');
@@ -154,8 +157,10 @@ export class PadLink {
     this.set({ status: 'searching', message: 'Looking for your pad…' });
     try {
       const ports = await serial.getPorts();
+      const pads = ports.filter((p) => PAD_VENDOR_IDS.includes(p.getInfo().usbVendorId ?? -1));
+      // Skip a port that already went silent on us (Windows may still list it after unplugging).
       const match =
-        ports.find((p) => PAD_VENDOR_IDS.includes(p.getInfo().usbVendorId ?? -1)) ?? (ports.length === 1 ? ports[0] : undefined);
+        pads.find((p) => !this.deadPorts.has(p)) ?? pads[0] ?? (ports.length === 1 ? ports[0] : undefined);
       if (match) {
         await this.open(match);
         return;
@@ -179,25 +184,17 @@ export class PadLink {
   static RETRY_MS = 2500;
   static PING_MS = 1000;
 
+  static SILENCE_MS = 3500;
   /**
-   * On Windows, unplugging often does not end the stream or fail writes: the app keeps a dead port,
-   * and after replugging the pad is a new port. So every 2 pings, ask whether our port is still listed.
-   * Only used once the list has shown our port at least once, so it can never cause a reconnect loop.
+   * On Windows an unplugged pad often leaves a port that just goes silent (no stream end, no failed
+   * write), and comes back as a new port. Firmware v2 answers every PING with PONG, so silence means
+   * the connection is dead. Only used after a PONG was seen, so older firmware can never loop.
    */
-  private listedOnce = false;
-  private missing = 0;
-
-  private async checkStillListed(port: SerialPortLike) {
-    const serial = serialApi();
-    const list = serial ? await serial.getPorts().catch(() => null) : null;
-    if (!list || this.port !== port) return;
-    if (list.includes(port)) {
-      this.listedOnce = true;
-      this.missing = 0;
-    } else if (this.listedOnce && ++this.missing >= 2) {
-      void this.drop('Lost the pad. Reconnecting…');
-    }
-  }
+  private gotPong = false;
+  private lastRx = 0;
+  /** Once any PONG was seen, this pad speaks v2: a new connection that stays silent is dead too. */
+  private expectPong = false;
+  private deadPorts = new WeakSet<SerialPortLike>();
 
   private async open(port: SerialPortLike) {
     if (this.opening || this.port) return;
@@ -228,12 +225,16 @@ export class PadLink {
       // for it after a quick reconnect hangs. Unplugging is noticed by the read loop and failed writes.
       this.set({ status: 'connected', message: 'Pad connected', held: [] });
       this.write('PING');
-      this.listedOnce = false;
-      this.missing = 0;
-      let tick = 0;
+      this.gotPong = false;
+      this.lastRx = Date.now();
+      padLog('Pad connected');
       this.pingTimer = window.setInterval(() => {
+        if ((this.gotPong || this.expectPong) && Date.now() - this.lastRx > PadLink.SILENCE_MS) {
+          this.deadPorts.add(port);
+          void this.drop('Lost the pad. Reconnecting…');
+          return;
+        }
         this.write('PING');
-        if (++tick % 2 === 0) void this.checkStillListed(port);
       }, PadLink.PING_MS);
       void this.readLoop(port);
     } finally {
@@ -263,7 +264,10 @@ export class PadLink {
           for (;;) {
             const { value, done } = await this.reader.read();
             if (done) break;
-            if (value) for (const line of splitter.push(decoder.decode(value, { stream: true }))) this.handle(line);
+            if (value) {
+              this.lastRx = Date.now();
+              for (const line of splitter.push(decoder.decode(value, { stream: true }))) this.handle(line);
+            }
           }
         } finally {
           this.reader.releaseLock();
@@ -278,6 +282,11 @@ export class PadLink {
   }
 
   private handle(line: string) {
+    if (line.trim() === 'PONG') {
+      this.gotPong = true;
+      this.expectPong = true;
+      return;
+    }
     const msg = parseLine(line);
     if (!msg) return;
     if (msg.kind === 'hello') {
@@ -335,8 +344,16 @@ export class PadLink {
     this.writer = null;
     await port?.close().catch(() => undefined);
     this.set({ status, message, held: [] });
+    padLog(message);
     if (status !== 'off') this.scheduleRetry();
   }
+}
+
+/** Pad events go to TropDeck's Log (the Log button), so connection problems can be traced. */
+function padLog(message: string) {
+  void (globalThis as { tropdeck?: { logs?: { write: (l: string, s: string, m: string) => Promise<void> } } }).tropdeck?.logs
+    ?.write('info', 'pad', message)
+    .catch(() => undefined);
 }
 
 export const padLink = new PadLink();

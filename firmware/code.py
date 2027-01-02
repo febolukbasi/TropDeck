@@ -6,7 +6,7 @@
 # With the app closed:           the pad still works on its own as a keyboard,
 #                                sending F13-F24 and Ctrl+Shift+F13-F16.
 #
-# Messages to the app:   TROPDECK HELLO keys=16 rows=4 cols=4 fw=1
+# Messages to the app:   TROPDECK HELLO keys=16 rows=4 cols=4 fw=2 | PONG (reply to every PING)
 #                        KEY <n> DOWN | KEY <n> UP
 # Messages from the app: PING | LEDS <16 x RRGGBB> | LED <n> <RRGGBB> | BRI <1-31>
 
@@ -19,7 +19,7 @@ import usb_hid
 from adafruit_hid.keyboard import Keyboard
 from adafruit_hid.keycode import Keycode as K
 
-FW_VERSION = 1
+FW_VERSION = 2  # 2: answers every PING with PONG, so the app notices a dead connection
 ROWS, COLS = 4, 4
 NUM_KEYS = ROWS * COLS
 APP_TIMEOUT = 3.0  # seconds without a PING before the pad goes back to keyboard mode
@@ -160,6 +160,7 @@ def handle(line):
         if not said_hello:
             send("TROPDECK HELLO keys=%d rows=%d cols=%d fw=%d" % (NUM_KEYS, ROWS, COLS, FW_VERSION))
             said_hello = True
+        send("PONG")
     elif cmd == "LEDS" and len(parts) == 2 and len(parts[1]) == NUM_KEYS * 6:
         for n in range(NUM_KEYS):
             colors[n] = hex_rgb(parts[1][n * 6:n * 6 + 6])

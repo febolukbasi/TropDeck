@@ -41,6 +41,7 @@ function fakePort({ writeFails = false, firmware = null } = {}) {
               saidHello = true;
               setTimeout(() => port.push('TROPDECK HELLO keys=16 rows=4 cols=4 fw=1'), 1);
             }
+            if (firmware.pong && !port.dead) setTimeout(() => port.push('PONG'), 1);
           }
         },
         releaseLock() {}
@@ -55,8 +56,13 @@ function fakePort({ writeFails = false, firmware = null } = {}) {
       })
     },
     push(line) {
+      if (port.dead) return;
       const chunk = { value: enc.encode(line + '\n'), done: false };
       pending ? (pending(chunk), (pending = null)) : queue.push(chunk);
+    },
+    /** Windows-style unplug: the port stays "open" but nothing comes back and reads just hang. */
+    die() {
+      port.dead = true;
     },
     end() {
       ended = true;
@@ -112,53 +118,63 @@ test('a failed send (pad unplugged or replugged) drops the connection', async ()
   link.stop();
 });
 
-test('Windows-style unplug: old port goes silent (no error), replug is a new port -> reconnects to it', async () => {
+test('Windows-style unplug: port goes silent, replug is a new port -> reconnects to it (firmware v2 PONG)', async () => {
   PadLink.PING_MS = 20;
   PadLink.RETRY_MS = 30;
-  const first = fakePort({ firmware: { appTimeout: 100 } });
-  let listed = [first];
-  navigator.serial.getPorts = async () => listed;
+  PadLink.SILENCE_MS = 100;
+  const first = fakePort({ firmware: { appTimeout: 100, pong: true } });
+  navigator.serial.getPorts = async () => [first];
   const link = new PadLink();
   let state;
-  link.subscribe((s) => (state = s));
-  await link.start();
-  await wait(100); // a few pings: the list has shown our port
-  assert.equal(state.status, 'connected');
   const messages = [];
-  link.subscribe((s) => messages.push(s.message));
-  listed = []; // unplugged: Windows drops it from the list, but the old port just hangs
-  await wait(150);
-  assert.equal(state.status, 'searching');
-  assert.ok(messages.some((m) => /Lost the pad/.test(m)), 'it noticed the pad was gone');
-  const second = fakePort({ firmware: { appTimeout: 100 } });
-  listed = [second]; // plugged back in: a brand-new port
-  await wait(150);
+  link.subscribe((s) => {
+    state = s;
+    messages.push(s.message);
+  });
+  await link.start();
+  await wait(60);
+  assert.equal(state.status, 'connected');
+  const second = fakePort({ firmware: { appTimeout: 100, pong: true } });
+  first.die(); // unplugged: no error, no stream end, writes still "work", just silence
+  // Plugged back in as a new port, but Windows still lists the dead one too (first, even).
+  navigator.serial.getPorts = async () => [first, second];
+  await wait(250);
+  assert.ok(messages.some((m) => /Lost the pad/.test(m)), 'it noticed the silence');
   assert.equal(state.status, 'connected');
   assert.ok(second.written.some((l) => l.startsWith('PING')), 'the app talks to the new port');
-  assert.match(state.message, /firmware v1/);
+  const before = second.written.length;
+  await wait(200);
+  assert.equal(state.status, 'connected', 'stays on the new port');
+  assert.ok(second.written.length > before, 'keeps pinging the new port');
   link.stop();
 });
 
-test('if Windows never lists the pad, the check stays off (no reconnect loop)', async () => {
+test('older Pico code without PONG: silence never drops the connection (no loop)', async () => {
   PadLink.PING_MS = 20;
-  const port = fakePort({ firmware: { appTimeout: 100 } });
-  navigator.serial.getPorts = async () => [port];
-  const link = new PadLink();
+  PadLink.SILENCE_MS = 60;
+  const port = fakePort({ firmware: { appTimeout: 100 } }); // fw 1: HELLO once, no PONG
+  const { link, get } = await connectTo(port);
   const seen = new Set();
-  let state;
-  link.subscribe((s) => {
-    state = s;
-    seen.add(s.status);
-  });
-  await link.start(); // found once via the list...
-  await wait(20);
-  navigator.serial.getPorts = async () => []; // ...but after that the list is always empty
-  seen.clear();
-  await wait(200);
-  // The list showed our port only at connect time, not during a check, so the check never armed.
-  assert.equal(state.status, 'connected');
+  link.subscribe((s) => seen.add(s.status));
+  await wait(250);
+  assert.equal(get().status, 'connected');
   assert.ok(!seen.has('searching'));
+  link.stop();
+});
+
+test('"pad plugged in" while holding another port: drop the stale one and use the new pad', async () => {
+  PadLink.RETRY_MS = 30;
+  const first = fakePort({ firmware: { appTimeout: 100 } });
+  const { link, get } = await connectTo(first);
+  assert.equal(get().status, 'connected');
+  const second = fakePort({ firmware: { appTimeout: 100 } });
+  navigator.serial.getPorts = async () => [second];
+  listeners.connect({ target: second }); // what the browser fires on replug
+  await wait(120);
+  assert.equal(get().status, 'connected');
+  assert.ok(second.written.some((l) => l.startsWith('PING')));
   link.stop();
   PadLink.PING_MS = 1000;
   PadLink.RETRY_MS = 2500;
+  PadLink.SILENCE_MS = 3500;
 });

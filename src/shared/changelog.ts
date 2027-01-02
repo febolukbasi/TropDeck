@@ -1,6 +1,13 @@
 /** Shown once in the "What's new" note after TropDeck updates to that version. Newest first. */
 export const CHANGELOG: { version: string; notes: string[] }[] = [
   {
+    version: '1.4.4-beta.2',
+    notes: [
+      'Test version: needs the new Pico code (code.py, version 2) — copy it to CIRCUITPY once. The Pico now answers every ping, so TropDeck notices a dead connection after unplugging and switches to the pad when you plug it back in.',
+      'Pad connection events now show up in the Log (the Log button, bottom right).'
+    ]
+  },
+  {
     version: '1.4.4-beta.1',
     notes: [
       'Test version: after unplugging and replugging the pad, TropDeck now switches to the new connection by itself (within a few seconds), instead of saying "connected" while the pad shows its gradient.'
