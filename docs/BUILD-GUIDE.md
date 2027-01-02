@@ -189,6 +189,7 @@ A plain, angled case in three parts that **print together in one go**, with **no
 | Some keys feel stiff | Normal for silicone keys. Loosen the nearest retainer bolt a quarter turn |
 | App says **No pad found** | Close code.circuitpython.org, Thonny, Mu, Arduino IDE or Cura (they grab the pad). Unplug and replug, then click **Connect**. The **Log** button (bottom right) lists every USB port the app saw |
 | App says **Pad busy** | Another program has the pad open (see above), or TropDeck is running twice. Check the tray icon next to the clock and use **Quit** there |
+| After unplugging and replugging, the keys stay on the gradient | Put the newest `code.py` on the Pico (TropDeck → Settings → Pad → **Save code.py**, save it onto CIRCUITPY). Since version 2 the Pico answers every ping, so the app notices a dead connection and reconnects by itself |
 | Layout turned or mirrored | Gear icon → Pad → **Orientation**: pick the way the cable points |
 | **OBS error** | Enable the WebSocket server in OBS (step 5) and check the password |
 | The Pico popped out | It's a push fit. Push it back in (USB end at the USB mark). Inside the case, the cover stops it from lifting |

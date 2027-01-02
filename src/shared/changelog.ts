@@ -1,6 +1,14 @@
 /** Shown once in the "What's new" note after TropDeck updates to that version. Newest first. */
 export const CHANGELOG: { version: string; notes: string[] }[] = [
   {
+    version: '1.4.4',
+    notes: [
+      'Unplugging and replugging the pad now reconnects by itself within a few seconds. For this, put the new Pico code on your pad once: Settings → Pad → Save code.py, save it onto the CIRCUITPY drive and replace the old one.',
+      'Settings and other pop-ups now scroll when they are taller than the window.',
+      'Pad connection events show up in the Log (bottom right), to help with troubleshooting.'
+    ]
+  },
+  {
     version: '1.4.4-beta.2',
     notes: [
       'Test version: needs the new Pico code (code.py, version 2) — copy it to CIRCUITPY once. The Pico now answers every ping, so TropDeck notices a dead connection after unplugging and switches to the pad when you plug it back in.',
